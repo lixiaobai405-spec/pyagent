@@ -11,7 +11,7 @@ from .core.loop import AgentLoop
 from .core.prompts import PromptBuilder
 from .infrastructure.console import ConsoleBroker
 from .infrastructure.workspace import Workspace
-from .llm.anthropic import AnthropicModel, create_client
+from .llm.providers import provider_for
 from .llm.client import ModelClient
 from .llm.recovery import RecoveryPolicy
 from .mechanisms.background import BackgroundManager
@@ -73,8 +73,10 @@ def create_components(settings, *, client=None, model=None, evaluator=None):
     settings.validate(require_credentials=client is None and model is None)
     owns_client = client is None and model is None
     if model is None:
-        client = client if client is not None else create_client(settings)
-        model = AnthropicModel(client, settings.model)
+        provider = provider_for(settings)
+        if client is None:
+            client = provider.create_client(settings)
+        model = provider.create_model(client, settings)
     root = settings.workspace.resolve()
     workspace = Workspace(root)
     stop_event = threading.Event()

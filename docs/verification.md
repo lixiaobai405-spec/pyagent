@@ -70,3 +70,30 @@ start.ps1  8FDB636E4DFA6575F38B4D49290683CA77AAE2B7D32C592B84D7B42F1AEBDE12
 任务、记忆、邮箱、定时和工作流的文件格式及稳定缓存键不变，无数据库迁移。旧源码与测试备份在本机 `.venv/refactor-baseline/`，已迁出的旧构建目录和缓存也归档在该处；不参与运行或发布。
 
 未验证真实模型鉴权/模型权限/第三方协议兼容性和费用；MCP 仍仅模拟。未在 Linux/macOS 运行，未做断电恢复或生产负载验收。文件路径/权限层不是操作系统沙箱，普通聊天、队友和 Goal 不提供完整会话恢复；已开始的同步网络调用仍依赖 SDK 超时退出。
+
+## OpenAI 协议适配验收记录
+
+日期：2026-11-02。设计与计划见 [OpenAI 协议适配设计](superpowers/specs/2026-11-02-openai-protocol-design.md) 与 [实现计划](superpowers/plans/2026-11-02-openai-protocol.md)。
+
+范围：新增 OpenAI Chat Completions 适配（`llm/openai.py`）、纯函数翻译层（`llm/translate.py`）、静态协议注册表（`llm/providers.py`）；`MODEL_PROTOCOL` 选择协议，默认 `anthropic`；新增中立变量 `LLM_MODEL` / `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_AUTH_TOKEN` 与 `LLM_KEEP_REASONING`，旧名继续可用。
+
+| 检查 | 结果 |
+| --- | --- |
+| `python -m pytest -q` | **196 passed**（含新增翻译层、适配器、注册表、配置、错误分类测试） |
+| `python -m compileall -q src` | 通过 |
+| `python -m python_agent --demo` | `OFFLINE DEMO: status=completed`，退出 0 |
+| 默认协议未配置真实凭据 | 退出 2，提示替换示例密钥，未发请求 |
+| `tests/core/test_architecture.py` | 通过（无动态导入、无模块级可变全局） |
+
+测试隔离说明：本文验收机器的宿主进程向子进程注入了含 `[::1]` 的 `NO_PROXY`，`httpx2` 会把它解析成非法代理挂载并在构造 SDK 客户端时抛 `InvalidURL`。`tests/conftest.py` 增加 autouse fixture，在测试进程内剔除带方括号的条目，使 3 个「真实 SDK 构造」测试可稳定通过。该处理只作用于测试进程，生产运行时仍完全按宿主环境行为，不是产品层规避。
+
+真实联调（OpenAI 协议，DeepSeek 端点）：
+
+```powershell
+$env:MODEL_PROTOCOL="openai"; $env:LLM_BASE_URL="https://api.deepseek.com"; $env:LLM_MODEL="deepseek-flash"
+python -m python_agent --no-memory --max-turns 6 "读取 README.md 的前 10 行，然后用一句话告诉我这个项目是什么"
+```
+
+结果：退出码 0，发生一次 `read_file` 工具调用，输出正确概述。DeepSeek 在带 `tools` 的请求中缺少历史 `reasoning_content` 会返回 400，本次「工具调用 → 结果 → 最终回答」多轮链路成功，说明思考内容回传生效。该次调用产生真实 token 费用，未记录具体金额。
+
+未验证：Anthropic 协议的真实端点调用（实现未改动，由既有测试覆盖）、OpenAI 官方端点、流式输出、图片/文档内容块，以及 `max_completion_tokens` 之外的服务端参数差异。

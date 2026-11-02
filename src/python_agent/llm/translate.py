@@ -2,9 +2,14 @@
 
 import json
 
+from ..core.models import ModelResponse
+
 TEXT = "text"
 TOOL_USE = "tool_use"
+TOOL_RESULT = "tool_result"
 THINKING = "thinking"
+STOP_REASONS = {"stop": "end_turn", "tool_calls": "tool_use", "length": "max_tokens",
+                "content_filter": "end_turn"}
 
 
 def to_openai_tools(tools) -> list[dict]:
@@ -54,7 +59,53 @@ def to_openai_messages(messages, *, system: str = "", keep_reasoning: bool = Tru
             if converted:
                 result.append(converted)
             continue
+        result.extend({"role": "tool", "tool_call_id": block.get("tool_use_id"),
+                       "content": _tool_output(block.get("content"))}
+                      for block in blocks if block.get("type") == TOOL_RESULT)
         text = _text_of(blocks)
         if text:
             result.append({"role": "user", "content": text})
     return result
+
+
+def _tool_output(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return _text_of([block for block in content if isinstance(block, dict)])
+    return "" if content is None else str(content)
+
+
+def _arguments(raw):
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"tool arguments 不是合法 JSON：{str(raw)[:80]}") from exc
+    return value if isinstance(value, dict) else {"value": value}
+
+
+def from_openai_response(response, *, keep_reasoning: bool = True) -> ModelResponse:
+    choices = getattr(response, "choices", None) or []
+    if not choices:
+        raise ValueError("OpenAI response 没有 choices")
+    choice = choices[0]
+    message = getattr(choice, "message", None)
+    finish = getattr(choice, "finish_reason", "stop") or "stop"
+    blocks = []
+    reasoning = getattr(message, "reasoning_content", None)
+    if keep_reasoning and reasoning:
+        blocks.append({"type": THINKING, "thinking": reasoning})
+    text = getattr(message, "content", None)
+    if text:
+        blocks.append({"type": TEXT, "text": text})
+    if finish != "length":  # 截断的 arguments 不是合法 JSON，交给 max_tokens 升级逻辑重来
+        blocks.extend({"type": TOOL_USE, "id": getattr(call, "id", None),
+                       "name": getattr(getattr(call, "function", None), "name", None),
+                       "input": _arguments(getattr(getattr(call, "function", None), "arguments", None))}
+                      for call in getattr(message, "tool_calls", None) or [])
+    usage = getattr(response, "usage", None)
+    return ModelResponse(blocks, STOP_REASONS.get(finish, "end_turn"),
+                         getattr(usage, "prompt_tokens", 0) or 0,
+                         getattr(usage, "completion_tokens", 0) or 0)

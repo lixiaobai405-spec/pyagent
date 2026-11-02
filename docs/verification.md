@@ -4,13 +4,15 @@
 
 初版记录另存于 [历史验收](history/2026-11-02-initial-verification.md)。当前源码按 [架构说明](architecture.md) 拆分，学习入口见 [学习路线](learning-guide.md)。
 
+本文主体是 0.2.0 机制拆分验收；文末另附 OpenAI 协议适配验收，其中包含一次真实模型调用。因此前文的“未调用真实模型 API”“未产生真实 API 费用”等表述只适用于机制拆分验收本身。
+
 ## 环境与范围
 
 - Windows、PowerShell 7、项目独立 `.venv`、Python 3.13.9。
 - `uv.lock` 固定依赖，anthropic 2.3.0；包版本更新为 0.2.0。
 - 模型任务使用 FakeModel/FakeClient/MockAgentRunner；真实 SDK 仅测试客户端构造，不发模型请求。
 - 真实 Shell 测试只执行临时工作区命令；Git worktree 验证和示例仅使用自行创建的临时仓库与合成提交。
-- 未读取真实 `.env` 值、未调用真实模型 API、未连接真实 MCP、未提交或推送项目代码。
+- 本节（0.2.0 机制拆分验收）未读取真实 `.env` 值、未调用真实模型 API、未连接真实 MCP、未提交或推送项目代码；真实调用记录见文末 OpenAI 协议验收。
 
 ## 已执行结果
 
@@ -31,7 +33,7 @@
 
 独立安装验证中，测试与示例文件由本地 checkout 提供，运行包来自 wheel；结构测试检查源码目录，行为测试使用已安装包。不是把测试、docs 或 examples 宣称为 wheel 自带资源。
 
-离线演示首次显示 `status=completed agents=11 tokens=883`，数值来自模拟 runner；恢复显示 `agents=0 tokens=0`。未产生真实 API 费用。
+离线演示首次显示 `status=completed agents=11 tokens=883`，数值来自模拟 runner；恢复显示 `agents=0 tokens=0`。该离线演示未产生真实 API 费用；真实调用与费用见文末 OpenAI 协议验收。
 
 ## 一键启动验证
 
@@ -69,7 +71,7 @@ start.ps1  8FDB636E4DFA6575F38B4D49290683CA77AAE2B7D32C592B84D7B42F1AEBDE12
 
 任务、记忆、邮箱、定时和工作流的文件格式及稳定缓存键不变，无数据库迁移。旧源码与测试备份在本机 `.venv/refactor-baseline/`，已迁出的旧构建目录和缓存也归档在该处；不参与运行或发布。
 
-未验证真实模型鉴权/模型权限/第三方协议兼容性和费用；MCP 仍仅模拟。未在 Linux/macOS 运行，未做断电恢复或生产负载验收。文件路径/权限层不是操作系统沙箱，普通聊天、队友和 Goal 不提供完整会话恢复；已开始的同步网络调用仍依赖 SDK 超时退出。
+本节未验证真实模型鉴权/模型权限/第三方协议兼容性和费用（OpenAI 协议的真实端点验证见文末）；MCP 仍仅模拟。未在 Linux/macOS 运行，未做断电恢复或生产负载验收。文件路径/权限层不是操作系统沙箱，普通聊天、队友和 Goal 不提供完整会话恢复；已开始的同步网络调用仍依赖 SDK 超时退出。
 
 ## OpenAI 协议适配验收记录
 
@@ -91,7 +93,7 @@ start.ps1  8FDB636E4DFA6575F38B4D49290683CA77AAE2B7D32C592B84D7B42F1AEBDE12
 
 ```powershell
 $env:MODEL_PROTOCOL="openai"; $env:LLM_BASE_URL="https://api.deepseek.com"; $env:LLM_MODEL="deepseek-flash"
-python -m python_agent --no-memory --max-turns 6 "读取 README.md 的前 10 行，然后用一句话告诉我这个项目是什么"
+.\.venv\Scripts\python.exe -m python_agent --no-memory --max-turns 6 "读取 README.md 的前 10 行，然后用一句话告诉我这个项目是什么"
 ```
 
 结果：退出码 0，发生一次 `read_file` 工具调用，输出正确概述。DeepSeek 在带 `tools` 的请求中缺少历史 `reasoning_content` 会返回 400，本次「工具调用 → 结果 → 最终回答」多轮链路成功，说明思考内容回传生效。该次调用产生真实 token 费用，未记录具体金额。

@@ -30,6 +30,7 @@
 | [background](mechanisms/background.md) | [`background`](../examples/background.py) | 线程、锁、任务编号、通知消费 |
 | [context](mechanisms/context.md) | [`context`](../examples/context.py) | 输出落盘、配对裁剪、有限可信摘要 |
 | [MCP](mechanisms/mcp.md) | [`mcp`](../examples/mcp.py) | 动态工具注册与宿主权限；当前是模拟服务 |
+| [LLM Protocol](mechanisms/llm_protocol.md) | [`openai_protocol`](../examples/openai_protocol.py) | 双协议适配、消息翻译、思考内容回传 |
 | [recovery](mechanisms/recovery.md) | [`recovery`](../examples/recovery.py) | 调用重试、退避、备用模型 |
 
 区分两种隔离：子 Agent 只隔离消息历史，临时目录隔离示例数据；两者都不提供操作系统安全沙箱。上下文归档和重试也不能自动恢复重启后的整个会话。

@@ -10,7 +10,11 @@
 
 ## 数据流
 
-`call(operation, state)` → 用 `state.current_model` 尝试调用 → 成功则清除连续过载计数 → 429/限流或 529/过载错误进入退避等待 → 连续两次过载且设置备用模型时切换 → 耗尽尝试次数抛出错误。普通异常直接上抛。等待为有上限的指数退避，加少量随机抖动。
+`call(operation, state)` → 用 `state.current_model` 尝试调用 → 成功则清除连续过载计数 → `classify()` 判定异常是否可重试 → 可重试时按有上限的指数退避加少量随机抖动等待后重试 → 连续两次判为过载且设置了备用模型时切换 → 耗尽尝试次数抛出 `RuntimeError`。不可重试的普通异常直接上抛。
+
+`classify()` 以异常的 `status_code` 为首要依据：429 判为限流；500/502/503/504/529 判为过载。类名和消息字符串匹配只作兜底（`ratelimit`、`429`、`overloaded`、`529` 等），并识别 `APIConnectionError`、`APITimeoutError`、`ConnectError`、`ReadTimeout` 为可重试连接错误。限流和连接错误只重试、不切换模型；只有过载才累计 `consecutive_529` 并可能降级。
+
+`is_prompt_too_long_error()` 识别同时含 `prompt` 与 `long` 的消息，以及 `maximum context length`、`reduce the length of the messages`、`context_length_exceeded`、`max_context_window`；主循环据此尝试一次 `reactive_compact`。
 
 ## Python 学习点
 
@@ -26,4 +30,4 @@
 
 ## 边界
 
-错误分类目前依据异常类名和消息字符串，并非所有服务都适用。重试并不保证成功，也不表示整个会话持久恢复。工具异常由工具执行器处理，不能无条件套用模型重试策略，尤其有副作用的操作应避免盲目重复。
+错误分类以 `status_code` 为主、类名和消息字符串为兜底，非标准服务或自定义异常仍可能识别不到。重试并不保证成功，也不表示整个会话持久恢复。工具异常由工具执行器处理，不能无条件套用模型重试策略，尤其有副作用的操作应避免盲目重复。

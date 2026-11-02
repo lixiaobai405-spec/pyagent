@@ -62,7 +62,7 @@ cli -> 公开 AgentSession -> core/session -> core/loop
 llm/anthropic -> 将 SDK 响应转换成 core/ModelResponse
 ```
 
-Dependency injection（依赖注入）的例子：`MemoryRetriever(store, model)` 直接声明“检索记忆需要存储和模型”；测试传入 `FakeModel`，真实运行传入 `AnthropicModel`，检索算法本身不用切换实现。
+Dependency injection（依赖注入）的例子：`MemoryRetriever(store, model)` 直接声明“检索记忆需要存储和模型”；测试传入 `FakeModel`，真实运行的具体类由 [`llm/providers.py`](../src/python_agent/llm/providers.py) 按 `Settings.protocol` 选择（`AnthropicModel` 或 `OpenAIModel`），检索算法本身不用切换实现。
 
 `AgentComponents` 是可读的依赖图清单，不承载一套万能宿主逻辑。状态分别属于 `SessionState`、`TaskService`、`BackgroundManager`、`Scheduler`、`TeamService` 等实例。任务系统不反向导入团队，用审批 guard 和 assignment_changed 回调在组装时连接两者。
 

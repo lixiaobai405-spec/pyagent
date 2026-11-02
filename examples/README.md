@@ -20,6 +20,7 @@
 | [`background`](background.py) | 任务编号与完成通知 | [background](../docs/mechanisms/background.md) |
 | [`context`](context.py) | 输出保存与对话摘要 | [context](../docs/mechanisms/context.md) |
 | [`mcp`](mcp.py) | 模拟工具发现和权限 | [MCP](../docs/mechanisms/mcp.md) |
+| [`openai_protocol`](openai_protocol.py) | 离线演示 OpenAI 协议的消息翻译，不联网 | [LLM Protocol](../docs/mechanisms/llm_protocol.md) |
 | [`recovery`](recovery.py) | 重试与备用模型 | [recovery](../docs/mechanisms/recovery.md) |
 | [`memory`](memory.py) | 长期记忆存储与检索 | [memory](../docs/mechanisms/memory.md) |
 | [`goals`](goals.py) | 完成条件与停止判断 | [goals](../docs/mechanisms/goals.md) |

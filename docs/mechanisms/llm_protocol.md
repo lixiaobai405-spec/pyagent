@@ -19,12 +19,12 @@
 | --- | --- |
 | `MODEL_PROTOCOL` | `anthropic`（默认）或 `openai`；其它值在读取配置时报 `ConfigError`，不做隐式推断 |
 | `LLM_MODEL` | 主模型名称；旧名 `MODEL_ID` |
-| `LLM_API_KEY` | API 密钥；旧名按协议取 `ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY` |
-| `LLM_BASE_URL` | 可选兼容服务地址；旧名按协议取 `ANTHROPIC_BASE_URL` 或 `OPENAI_BASE_URL`；留空使用 SDK 默认端点 |
-| `LLM_AUTH_TOKEN` | 认证 token；旧名 `ANTHROPIC_AUTH_TOKEN` |
-| `LLM_KEEP_REASONING` | 是否保留并回传思考内容，默认 `true` |
+| `LLM_API_KEY` | API 密钥；旧名按协议取 `ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，另一协议的旧名不读取 |
+| `LLM_BASE_URL` | 可选兼容服务地址；旧名按协议取 `ANTHROPIC_BASE_URL` 或 `OPENAI_BASE_URL`，另一协议的旧名不读取；留空使用 SDK 默认端点 |
+| `LLM_AUTH_TOKEN` | 认证 token；旧名 `ANTHROPIC_AUTH_TOKEN`（仅 Anthropic 协议） |
+| `LLM_KEEP_REASONING` | 是否保留并回传思考内容，默认 `true`；仅对 OpenAI 协议生效，Anthropic 适配器不读取该值，始终保留并回放 thinking 块 |
 
-旧名解析按变量名排序：`LLM_*` > 本协议旧名 > 另一协议旧名。例如 `protocol=openai` 时凭据依次取 `LLM_API_KEY`、`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`。优先级按变量名而不是来源判断，所以即使旧名来自进程环境变量，`.env` 中的 `LLM_*` 仍然生效；只有同名变量才是进程环境变量覆盖 `.env`。模型名只有 `LLM_MODEL` > `MODEL_ID` 两个名字。配置只读取 `--env-file` 指定的一个文件，不向父目录搜索。
+旧名解析按变量名排序：`LLM_*` > 当前协议自己的旧名；另一协议的旧名永不参与解析。例如 `protocol=openai` 时凭据只取 `LLM_API_KEY`、`OPENAI_API_KEY`，不会读取 `ANTHROPIC_API_KEY`，避免把凭据和端点交叉使用。优先级按变量名而不是来源判断，所以即使旧名来自进程环境变量，`.env` 中的 `LLM_*` 仍然生效；只有同名变量才是进程环境变量覆盖 `.env`。模型名只有 `LLM_MODEL` > `MODEL_ID` 两个名字。配置只读取 `--env-file` 指定的一个文件，不向父目录搜索。
 
 ## 数据流
 
@@ -45,11 +45,11 @@
 | `finish_reason` | `stop`→`end_turn`、`tool_calls`→`tool_use`、`length`→`max_tokens`、`content_filter` 或未知→`end_turn` |
 | `usage.prompt_tokens` / `completion_tokens` | `input_tokens` / `output_tokens` |
 
-`finish_reason == "length"` 时 `arguments` 已被截断，不再是合法 JSON，翻译层直接丢弃该次响应的工具调用，`stop_reason` 记为 `max_tokens`；主循环据此把 `max_tokens` 从 8000 升到 16000 重试一次（`core/loop.py`），仍被截断才以 `limit` 结束，避免把坏 JSON 交给工具执行器。
+`finish_reason == "length"` 时 `arguments` 已被截断，不再是合法 JSON，翻译层直接丢弃该次响应的工具调用，`stop_reason` 记为 `max_tokens`；这是 OpenAI 路径的行为，Anthropic 适配器原样返回内容块，不做这项过滤。主循环第一次遇到 `max_tokens` 时把预算从 8000 升到 16000 重试一次（`core/loop.py`）；16000 仍被截断时，保留已返回的文本并追加 `Continue from the previous response. Do not repeat completed work.` 继续生成；累计续写两次仍被截断才以 `limit` 结束，避免把坏 JSON 交给工具执行器。
 
 ## reasoning_content
 
-DeepSeek 等兼容服务在请求带 `tools` 时，要求把历史助手消息中的思考内容完整回传为 `reasoning_content`；缺失会返回 400。因此适配器把响应的 `reasoning_content` 保留为内部 `thinking` 块，并在翻译历史时写回助手消息，`LLM_KEEP_REASONING` 默认为 true。关闭后既不会把响应的思考内容写入历史，也不会把历史 `thinking` 回传给服务端，只适用于不调用工具的场景或不需要该字段的非 DeepSeek 服务；需要工具调用时应保持开启。
+DeepSeek 等兼容服务在请求带 `tools` 时，要求把历史助手消息中的思考内容完整回传为 `reasoning_content`；缺失会返回 400。因此适配器把响应的 `reasoning_content` 保留为内部 `thinking` 块，并在翻译历史时写回助手消息，`LLM_KEEP_REASONING` 默认为 true。关闭后既不会把响应的思考内容写入历史，也不会把历史 `thinking` 回传给服务端，只适用于不调用工具的场景或不需要该字段的非 DeepSeek 服务；需要工具调用时应保持开启。该开关只作用于 OpenAI 适配器；Anthropic 适配器不读取它，thinking 块始终随历史原样回传。
 
 ## Python 学习点
 

@@ -39,19 +39,43 @@ uv sync --extra dev --locked
 
 ## 配置真实模型
 
-默认使用 **Anthropic Messages 兼容协议**。本次交付未配置真实密钥，也没有进行真实 API 调用。
+支持 **Anthropic Messages** 与 **OpenAI Chat Completions** 两种协议，默认使用 **Anthropic Messages 兼容协议**。本次交付未配置真实密钥，也没有进行真实 API 调用。
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-自行编辑 `.env`，将 `ANTHROPIC_API_KEY` 和 `MODEL_ID` 的示例值替换为自己的配置；接入兼容服务时额外填写 `ANTHROPIC_BASE_URL`。这是协议兼容入口，不包含 OpenAI Chat Completions/Responses 协议适配，也不保证每个第三方服务都支持相同的工具和内容块。
+自行编辑 `.env`，将 `LLM_API_KEY` 和 `LLM_MODEL` 的示例值替换为自己的配置；接入兼容服务时额外填写 `LLM_BASE_URL`。这是协议兼容入口，不保证每个第三方服务都支持相同的工具和内容块。
+
+**协议选择**：`MODEL_PROTOCOL=anthropic|openai`，默认为 `anthropic`。以下两种协议都以 DeepSeek 的兼容端点为例。
+
+Anthropic 兼容端点：
+
+```dotenv
+MODEL_PROTOCOL=anthropic
+LLM_BASE_URL=https://api.deepseek.com/anthropic
+LLM_MODEL=deepseek-flash
+LLM_API_KEY=your-api-key
+```
+
+OpenAI 兼容端点：
+
+```dotenv
+MODEL_PROTOCOL=openai
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-flash
+LLM_API_KEY=your-api-key
+```
+
+变量优先级为 `LLM_*` > 本协议旧名（`ANTHROPIC_*` / `OPENAI_*`）> 另一协议旧名，旧名（含 `MODEL_ID`）继续可用；同名变量时进程环境变量覆盖 `.env`。
 
 | 配置 | 含义 |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | API 密钥；可改用 `ANTHROPIC_AUTH_TOKEN` |
-| `MODEL_ID` | 主模型名称，由服务提供方确定 |
-| `ANTHROPIC_BASE_URL` | 可选的兼容服务地址 |
+| `MODEL_PROTOCOL` | 协议选择：`anthropic`（默认）或 `openai` |
+| `LLM_API_KEY` | API 密钥；旧名 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` 仍可用 |
+| `LLM_MODEL` | 主模型名称，由服务提供方确定；旧名 `MODEL_ID` |
+| `LLM_BASE_URL` | 可选的兼容服务地址；旧名 `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` |
+| `LLM_KEEP_REASONING` | 是否保留并回传思考内容，默认 true；DeepSeek 带工具时必须开启 |
 | `FALLBACK_MODEL_ID` | 可选的过载降级模型 |
 | `GOAL_EVALUATOR_MODEL_ID` | 可选的独立目标判断模型；默认同主模型 |
 | `MAX_TURNS` | 每次会话唤醒的主模型调用上限，默认 40 |

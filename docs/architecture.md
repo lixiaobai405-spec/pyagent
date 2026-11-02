@@ -46,6 +46,8 @@ src/python_agent/
 └── builtin_skills/      内置技能与参考文件
 ```
 
+`llm/translate.py` 持有协议翻译（工具、消息与响应），`llm/providers.py` 是按 `MODEL_PROTOCOL` 选择的静态注册表；`bootstrap.py` 只依赖 `ModelClient`。
+
 简单机制保留单文件，较大机制按实际职责拆成子目录。`teams/service.py` 是团队公开入口，真正的队友循环在 `teammate.py`；`workflow/runtime.py` 管理一次运行，编排原语、日志与校验在各自文件中。没有用巨型 service 文件替代原巨型 harness。
 
 ## 组装与依赖

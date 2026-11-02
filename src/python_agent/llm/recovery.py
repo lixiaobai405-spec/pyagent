@@ -4,6 +4,12 @@ from dataclasses import dataclass
 import random
 import time
 
+OVERLOAD_STATUS = {500, 502, 503, 504, 529}
+OVERLOAD_NAMES = {"overloadederror", "internalservererror", "serviceunavailableerror"}
+CONNECTION_NAMES = {"apiconnectionerror", "apitimeouterror", "connecterror", "readtimeout"}
+LONG_CONTEXT_HINTS = ("maximum context length", "reduce the length of the messages",
+                      "context_length_exceeded", "max_context_window")
+
 
 @dataclass
 class RecoveryState:
@@ -16,8 +22,21 @@ class RecoveryState:
 
 def is_prompt_too_long_error(error):
     message = str(error).lower()
-    return (("prompt" in message and "long" in message) or "context_length_exceeded" in message
-            or "max_context_window" in message)
+    return (("prompt" in message and "long" in message)
+            or any(hint in message for hint in LONG_CONTEXT_HINTS))
+
+
+def classify(error):
+    """返回 (是否可重试, 是否按过载处理)；优先读 status_code，字符串匹配只作兜底。"""
+    name = type(error).__name__.lower()
+    message = str(error).lower()
+    status = getattr(error, "status_code", None)
+    status = status if isinstance(status, int) else None
+    limited = status == 429 or "ratelimit" in name or "429" in message
+    overloaded = (status in OVERLOAD_STATUS or name in OVERLOAD_NAMES
+                  or "overloaded" in name or "overloaded" in message or "529" in message)
+    connection = name in CONNECTION_NAMES
+    return limited or overloaded or connection, overloaded
 
 
 class RecoveryPolicy:
@@ -33,10 +52,8 @@ class RecoveryPolicy:
                 state.consecutive_529 = 0
                 return response
             except Exception as exc:
-                name, message = type(exc).__name__.lower(), str(exc).lower()
-                limited = "ratelimit" in name or "429" in message
-                overloaded = "overloaded" in name or "529" in message or "overloaded" in message
-                if not limited and not overloaded:
+                retryable, overloaded = classify(exc)
+                if not retryable:
                     raise
                 if overloaded:
                     state.consecutive_529 += 1

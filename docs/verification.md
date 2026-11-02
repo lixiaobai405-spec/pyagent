@@ -81,9 +81,9 @@ start.ps1  8FDB636E4DFA6575F38B4D49290683CA77AAE2B7D32C592B84D7B42F1AEBDE12
 
 | 检查 | 结果 |
 | --- | --- |
-| `python -m pytest -q` | **196 passed**（含新增翻译层、适配器、注册表、配置、错误分类测试） |
-| `python -m compileall -q src` | 通过 |
-| `python -m python_agent --demo` | `OFFLINE DEMO: status=completed`，退出 0 |
+| `.\.venv\Scripts\python.exe -m pytest -q` | **199 passed**（含新增翻译层、适配器、注册表、配置、错误分类测试；终审修复后复跑） |
+| `.\.venv\Scripts\python.exe -m compileall -q src` | 通过 |
+| `.\.venv\Scripts\python.exe -m python_agent --demo` | `OFFLINE DEMO: status=completed`，退出 0 |
 | 默认协议未配置真实凭据 | 退出 2，提示替换示例密钥，未发请求 |
 | `tests/core/test_architecture.py` | 通过（无动态导入、无模块级可变全局） |
 

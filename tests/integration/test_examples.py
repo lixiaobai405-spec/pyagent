@@ -11,10 +11,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = sorted(path.stem for path in (ROOT / "examples").glob("*.py") if not path.name.startswith("_"))
 
+ENV_PREFIXES = ("ANTHROPIC_", "OPENAI_", "LLM_", "MODEL_")
+
+
+def clean_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith(ENV_PREFIXES) and k != "MODEL_ID"}
+
 
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_learning_example_runs_without_credentials(name):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_") and k != "MODEL_ID"}
+    env = clean_env()
     env["PYTHONIOENCODING"] = "utf-8"
     # Windows asyncio 用 socketpair 创建内部唤醒管道，允许该标准库调用；
     # 示例自身及模型客户端的任何 socket.connect 仍被拒绝。

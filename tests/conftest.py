@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace as NS
 
 import pytest
@@ -54,4 +55,13 @@ def make_session(tmp_path):
     yield make
     for session in sessions:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def clean_proxy_env(monkeypatch):
+    """隔离宿主环境里的畸形代理配置，避免无关测试因 httpx 解析失败。"""
+    for name in ("NO_PROXY", "no_proxy"):
+        raw = os.environ.get(name)
+        if raw:
+            monkeypatch.setenv(name, ",".join(part for part in raw.split(",") if part and "[" not in part))
 

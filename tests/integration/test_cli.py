@@ -4,9 +4,12 @@ import subprocess
 import sys
 
 
+ENV_PREFIXES = ("ANTHROPIC_", "OPENAI_", "LLM_", "MODEL_")
+
+
 def run(*args, cwd):
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith("ANTHROPIC_") and key != "MODEL_ID"}
+           if not key.startswith(ENV_PREFIXES) and key != "MODEL_ID"}
     env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run([sys.executable, "-m", "python_agent", *args], cwd=cwd,
                           env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)

@@ -46,6 +46,12 @@ def print_result(result):
         print(f"[{result.status}] {result.reason}")
 
 
+def warn_keep_reasoning(settings):
+    if settings.protocol == "openai" and not settings.keep_reasoning:
+        print("提示：openai 协议下关闭 LLM_KEEP_REASONING 时，带工具的请求可能被服务端拒绝（如 DeepSeek 返回 400）。",
+              file=sys.stderr)
+
+
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     try:
@@ -64,6 +70,7 @@ def main(argv=None) -> int:
         if args.no_memory:
             settings = replace(settings, enable_memory=False)
         settings.validate()
+        warn_keep_reasoning(settings)
         with AgentSession(settings) as session:
             if args.prompt:
                 result = session.submit(args.prompt)

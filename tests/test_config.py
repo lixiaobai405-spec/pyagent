@@ -85,3 +85,19 @@ def test_validate_rejects_unknown_protocol_on_direct_construction(tmp_path):
 def test_placeholder_auth_token_is_rejected(tmp_path):
     with pytest.raises(ConfigError):
         Settings(workspace=tmp_path, model="m", auth_token="sk-ant-xxx").validate()
+
+
+def test_no_cross_protocol_credential_fallback(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openai.example/v1")
+    settings = load(tmp_path, "MODEL_ID=m\nANTHROPIC_AUTH_TOKEN=anthropic-token\n")
+    assert settings.protocol == "anthropic"
+    assert settings.api_key == ""
+    assert settings.base_url is None
+    assert settings.auth_token == "anthropic-token"
+
+
+def test_openai_protocol_ignores_anthropic_credentials(tmp_path):
+    settings = load(tmp_path, "MODEL_PROTOCOL=openai\nMODEL_ID=m\n"
+                              "ANTHROPIC_API_KEY=anthropic-key\nANTHROPIC_BASE_URL=https://anthropic.example\n")
+    assert settings.api_key == "" and settings.base_url is None and settings.auth_token == ""

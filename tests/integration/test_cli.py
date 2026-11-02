@@ -41,3 +41,11 @@ def test_resume_without_history_has_actionable_error(tmp_path):
     result = run("--resume", cwd=tmp_path)
     assert result.returncode == 2 and "--demo" in result.stderr
 
+
+def test_openai_without_reasoning_prints_notice(tmp_path, capsys):
+    from python_agent.cli import warn_keep_reasoning
+    from python_agent.config import Settings
+    warn_keep_reasoning(Settings(workspace=tmp_path, protocol="openai", keep_reasoning=False))
+    assert "LLM_KEEP_REASONING" in capsys.readouterr().err
+    warn_keep_reasoning(Settings(workspace=tmp_path, protocol="openai", keep_reasoning=True))
+    assert capsys.readouterr().err == ""

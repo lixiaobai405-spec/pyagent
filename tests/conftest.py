@@ -65,3 +65,18 @@ def clean_proxy_env(monkeypatch):
         if raw:
             monkeypatch.setenv(name, ",".join(part for part in raw.split(",") if part and "[" not in part))
 
+
+CONFIG_ENV_NAMES = (
+    "LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "LLM_AUTH_TOKEN", "LLM_KEEP_REASONING",
+    "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN",
+    "OPENAI_API_KEY", "OPENAI_BASE_URL", "MODEL_ID", "MODEL_PROTOCOL",
+    "ENABLE_MEMORY", "MAX_TURNS", "GOAL_STOP_BLOCK_CAP", "API_TIMEOUT",
+    "FALLBACK_MODEL_ID", "GOAL_EVALUATOR_MODEL_ID",
+)
+
+
+@pytest.fixture(autouse=True)
+def clean_config_env(monkeypatch):
+    """测试不依赖开发者 shell 中导出的模型配置。"""
+    for name in CONFIG_ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)

@@ -47,9 +47,9 @@ class Settings:
     workspace: Path
     protocol: str = "anthropic"          # MODEL_PROTOCOL
     model: str = ""                       # LLM_MODEL | MODEL_ID
-    api_key: str = ""                     # LLM_API_KEY | ANTHROPIC_API_KEY | OPENAI_API_KEY
-    auth_token: str = ""                  # LLM_AUTH_TOKEN | ANTHROPIC_AUTH_TOKEN
-    base_url: str | None = None           # LLM_BASE_URL | ANTHROPIC_BASE_URL | OPENAI_BASE_URL
+    api_key: str = ""                     # LLM_API_KEY | 当前协议的旧名（ANTHROPIC_API_KEY / OPENAI_API_KEY）
+    auth_token: str = ""                  # LLM_AUTH_TOKEN | ANTHROPIC_AUTH_TOKEN（仅 protocol=anthropic）
+    base_url: str | None = None           # LLM_BASE_URL | 当前协议的旧名（ANTHROPIC_BASE_URL / OPENAI_BASE_URL）
     fallback_model: str | None = None     # FALLBACK_MODEL_ID（不变）
     evaluator_model: str | None = None    # GOAL_EVALUATOR_MODEL_ID（不变）
     max_turns: int = 40
@@ -59,14 +59,14 @@ class Settings:
     keep_reasoning: bool = True           # LLM_KEEP_REASONING
 ```
 
-**取值优先级**（`LLM_*` 最高，其次当前协议对应的旧名，最后另一套旧名）：
+**取值优先级**（`LLM_*` 最高，其次当前协议自己的旧名）。跨协议旧名不再作为兜底，避免把 A 厂商的凭据发往 B 厂商端点。
 
-| 字段 | 1 | 2 | 3 |
-| --- | --- | --- | --- |
-| `api_key` | `LLM_API_KEY` | `ANTHROPIC_API_KEY`（protocol=anthropic）/ `OPENAI_API_KEY`（protocol=openai） | 另一套 |
-| `auth_token` | `LLM_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN` | — |
-| `base_url` | `LLM_BASE_URL` | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`（按协议） | 另一套 |
-| `model` | `LLM_MODEL` | `MODEL_ID` | — |
+| 字段 | 1 | 2 |
+| --- | --- | --- |
+| `api_key` | `LLM_API_KEY` | `ANTHROPIC_API_KEY`（protocol=anthropic）/ `OPENAI_API_KEY`（protocol=openai） |
+| `auth_token` | `LLM_AUTH_TOKEN` | `ANTHROPIC_AUTH_TOKEN`（仅 protocol=anthropic） |
+| `base_url` | `LLM_BASE_URL` | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`（按协议） |
+| `model` | `LLM_MODEL` | `MODEL_ID` |
 
 进程环境变量仍然覆盖 `.env`（现有行为，`config.py:42`）。`base_url` 为空时交给 SDK 默认值（Anthropic 官方端点 / `https://api.openai.com/v1`）。
 

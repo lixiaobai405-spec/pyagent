@@ -17,14 +17,17 @@ class ConfigError(ValueError):
 
 
 CREDENTIAL_NAMES = {
-    "anthropic": ("LLM_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"),
-    "openai": ("LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"),
+    "anthropic": ("LLM_API_KEY", "ANTHROPIC_API_KEY"),
+    "openai": ("LLM_API_KEY", "OPENAI_API_KEY"),
 }
 BASE_URL_NAMES = {
-    "anthropic": ("LLM_BASE_URL", "ANTHROPIC_BASE_URL", "OPENAI_BASE_URL"),
-    "openai": ("LLM_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL"),
+    "anthropic": ("LLM_BASE_URL", "ANTHROPIC_BASE_URL"),
+    "openai": ("LLM_BASE_URL", "OPENAI_BASE_URL"),
 }
-TOKEN_NAMES = ("LLM_AUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN")
+TOKEN_NAMES = {
+    "anthropic": ("LLM_AUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"),
+    "openai": ("LLM_AUTH_TOKEN",),
+}
 MODEL_NAMES = ("LLM_MODEL", "MODEL_ID")
 
 
@@ -65,7 +68,8 @@ class Settings:
         values = dict(dotenv_values(env_file, interpolate=False)) if env_file and env_file.is_file() else {}
         values.update(os.environ)
 
-        # 优先级按变量名而不是来源：LLM_* 总是优先于旧名，即使旧名来自进程环境；
+        # 优先级按变量名而不是来源：先中立 LLM_*，再当前协议自己的旧名；
+        # 属于另一套协议的旧名永不参与解析，避免把凭据和端点交叉使用。
         # 进程环境只对同名变量覆盖 .env 中的值。
         def pick(names):
             for name in names:
@@ -93,7 +97,7 @@ class Settings:
                 workspace=workspace.resolve(), protocol=protocol,
                 model=pick(MODEL_NAMES) or "",
                 api_key=pick(CREDENTIAL_NAMES[protocol]) or "",
-                auth_token=pick(TOKEN_NAMES) or "",
+                auth_token=pick(TOKEN_NAMES[protocol]) or "",
                 base_url=pick(BASE_URL_NAMES[protocol]),
                 fallback_model=pick(("FALLBACK_MODEL_ID",)),
                 evaluator_model=pick(("GOAL_EVALUATOR_MODEL_ID",)),

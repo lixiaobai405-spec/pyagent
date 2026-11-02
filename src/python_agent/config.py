@@ -9,6 +9,7 @@ from dotenv import dotenv_values
 PROTOCOLS = ("anthropic", "openai")
 PLACEHOLDER_KEYS = {"your-api-key", "sk-ant-xxx", "<your-api-key>"}
 BOOLEANS = {"true": True, "1": True, "false": False, "0": False}
+PROTOCOL_ERROR = "MODEL_PROTOCOL 只能是 anthropic 或 openai"
 
 
 class ConfigError(ValueError):
@@ -47,12 +48,13 @@ class Settings:
         if not self.workspace.is_dir():
             raise ConfigError(f"工作目录不存在：{self.workspace}")
         if self.protocol not in PROTOCOLS:
-            raise ConfigError("MODEL_PROTOCOL 只能是 anthropic 或 openai")
+            raise ConfigError(PROTOCOL_ERROR)
         if self.max_turns < 1 or self.goal_block_cap < 1 or self.api_timeout <= 0:
             raise ConfigError("MAX_TURNS、GOAL_STOP_BLOCK_CAP 和 API_TIMEOUT 必须大于 0")
         if require_credentials and (not self.model or not (self.api_key or self.auth_token)):
             raise ConfigError("请在 .env 或环境变量中设置 LLM_MODEL（兼容 MODEL_ID）"
-                              "和 LLM_API_KEY（兼容 ANTHROPIC_API_KEY / OPENAI_API_KEY / ANTHROPIC_AUTH_TOKEN）")
+                              "和 LLM_API_KEY（兼容 ANTHROPIC_API_KEY / OPENAI_API_KEY）"
+                              "或 LLM_AUTH_TOKEN（兼容 ANTHROPIC_AUTH_TOKEN）")
         if require_credentials and (self.api_key in PLACEHOLDER_KEYS or self.auth_token in PLACEHOLDER_KEYS
                                     or self.model == "your-model-id"):
             raise ConfigError("请将 .env 中的示例 API key 和模型名替换为你自己的配置")
@@ -63,6 +65,8 @@ class Settings:
         values = dict(dotenv_values(env_file, interpolate=False)) if env_file and env_file.is_file() else {}
         values.update(os.environ)
 
+        # 优先级按变量名而不是来源：LLM_* 总是优先于旧名，即使旧名来自进程环境；
+        # 进程环境只对同名变量覆盖 .env 中的值。
         def pick(names):
             for name in names:
                 found = values.get(name)
@@ -70,15 +74,20 @@ class Settings:
                     return found
             return None
 
-        def boolean(name, default):
-            raw = str(values.get(name, default)).strip().lower()
-            if raw not in BOOLEANS:
-                raise ValueError(f"{name} must be true/false")
-            return BOOLEANS[raw]
+        def boolean(name, default: bool) -> bool:
+            raw = values.get(name)
+            if raw is None or not str(raw).strip():
+                return default
+            token = str(raw).strip().lower()
+            if token not in BOOLEANS:
+                raise ConfigError(f"{name} 只能是 true/false/1/0")
+            return BOOLEANS[token]
 
-        protocol = str(pick(("MODEL_PROTOCOL",)) or "anthropic").strip().lower()
+        raw_protocol = values.get("MODEL_PROTOCOL")
+        protocol = (str(raw_protocol).strip().lower()
+                    if raw_protocol and str(raw_protocol).strip() else "anthropic")
         if protocol not in PROTOCOLS:
-            raise ConfigError("MODEL_PROTOCOL 只能是 anthropic 或 openai")
+            raise ConfigError(PROTOCOL_ERROR)
         try:
             return cls(
                 workspace=workspace.resolve(), protocol=protocol,
@@ -91,8 +100,10 @@ class Settings:
                 max_turns=int(pick(("MAX_TURNS",)) or 40),
                 goal_block_cap=int(pick(("GOAL_STOP_BLOCK_CAP",)) or 8),
                 api_timeout=float(pick(("API_TIMEOUT",)) or 120),
-                enable_memory=boolean("ENABLE_MEMORY", "true"),
-                keep_reasoning=boolean("LLM_KEEP_REASONING", "true"),
+                enable_memory=boolean("ENABLE_MEMORY", True),
+                keep_reasoning=boolean("LLM_KEEP_REASONING", True),
             )
+        except ConfigError:
+            raise
         except (ValueError, TypeError) as exc:
             raise ConfigError("配置格式错误，请检查轮数、超时和 ENABLE_MEMORY / LLM_KEEP_REASONING") from exc

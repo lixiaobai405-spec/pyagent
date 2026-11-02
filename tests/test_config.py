@@ -2,14 +2,15 @@ import pytest
 
 from python_agent.config import ConfigError, Settings
 
-ALIASES = ["LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "LLM_AUTH_TOKEN", "ANTHROPIC_API_KEY",
-           "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "OPENAI_BASE_URL",
-           "MODEL_ID", "MODEL_PROTOCOL", "LLM_KEEP_REASONING"]
+ENV_NAMES = ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL", "LLM_AUTH_TOKEN", "ANTHROPIC_API_KEY",
+             "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "OPENAI_BASE_URL",
+             "MODEL_ID", "MODEL_PROTOCOL", "LLM_KEEP_REASONING", "ENABLE_MEMORY", "MAX_TURNS",
+             "GOAL_STOP_BLOCK_CAP", "API_TIMEOUT", "FALLBACK_MODEL_ID", "GOAL_EVALUATOR_MODEL_ID")
 
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ALIASES:
+    for name in ENV_NAMES:
         monkeypatch.delenv(name, raising=False)
 
 
@@ -54,3 +55,33 @@ def test_missing_credentials_message_keeps_legacy_hint(tmp_path):
     with pytest.raises(ConfigError) as excinfo:
         Settings(workspace=tmp_path).validate()
     assert "MODEL_ID" in str(excinfo.value) and "LLM_MODEL" in str(excinfo.value)
+
+
+def test_blank_values_mean_unset(tmp_path):
+    settings = load(tmp_path, "MODEL_ID=m\nANTHROPIC_API_KEY=k\n"
+                              "MODEL_PROTOCOL=\nENABLE_MEMORY=\nLLM_KEEP_REASONING=\n")
+    assert settings.protocol == "anthropic"
+    assert settings.enable_memory is True
+    assert settings.keep_reasoning is True
+
+
+def test_auth_token_neutral_wins_over_legacy(tmp_path):
+    settings = load(tmp_path, "MODEL_ID=m\nLLM_AUTH_TOKEN=neutral-token\nANTHROPIC_AUTH_TOKEN=legacy-token\n")
+    assert settings.auth_token == "neutral-token"
+
+
+def test_process_env_wins_over_file_for_neutral_names(tmp_path, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "from-env")
+    monkeypatch.setenv("LLM_API_KEY", "key-from-env")
+    settings = load(tmp_path, "LLM_MODEL=from-file\nLLM_API_KEY=key-from-file\n")
+    assert (settings.model, settings.api_key) == ("from-env", "key-from-env")
+
+
+def test_validate_rejects_unknown_protocol_on_direct_construction(tmp_path):
+    with pytest.raises(ConfigError, match="MODEL_PROTOCOL"):
+        Settings(workspace=tmp_path, protocol="gemini").validate(require_credentials=False)
+
+
+def test_placeholder_auth_token_is_rejected(tmp_path):
+    with pytest.raises(ConfigError):
+        Settings(workspace=tmp_path, model="m", auth_token="sk-ant-xxx").validate()

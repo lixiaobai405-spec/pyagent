@@ -6,14 +6,31 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
+PROTOCOLS = ("anthropic", "openai")
+PLACEHOLDER_KEYS = {"your-api-key", "sk-ant-xxx", "<your-api-key>"}
+BOOLEANS = {"true": True, "1": True, "false": False, "0": False}
+
 
 class ConfigError(ValueError):
     pass
 
 
+CREDENTIAL_NAMES = {
+    "anthropic": ("LLM_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"),
+    "openai": ("LLM_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"),
+}
+BASE_URL_NAMES = {
+    "anthropic": ("LLM_BASE_URL", "ANTHROPIC_BASE_URL", "OPENAI_BASE_URL"),
+    "openai": ("LLM_BASE_URL", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL"),
+}
+TOKEN_NAMES = ("LLM_AUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN")
+MODEL_NAMES = ("LLM_MODEL", "MODEL_ID")
+
+
 @dataclass(frozen=True)
 class Settings:
     workspace: Path
+    protocol: str = "anthropic"
     model: str = ""
     api_key: str = field(default="", repr=False)
     auth_token: str = field(default="", repr=False)
@@ -24,15 +41,20 @@ class Settings:
     goal_block_cap: int = 8
     api_timeout: float = 120
     enable_memory: bool = True
+    keep_reasoning: bool = True
 
     def validate(self, *, require_credentials: bool = True) -> None:
         if not self.workspace.is_dir():
             raise ConfigError(f"工作目录不存在：{self.workspace}")
+        if self.protocol not in PROTOCOLS:
+            raise ConfigError("MODEL_PROTOCOL 只能是 anthropic 或 openai")
         if self.max_turns < 1 or self.goal_block_cap < 1 or self.api_timeout <= 0:
             raise ConfigError("MAX_TURNS、GOAL_STOP_BLOCK_CAP 和 API_TIMEOUT 必须大于 0")
         if require_credentials and (not self.model or not (self.api_key or self.auth_token)):
-            raise ConfigError("请在 .env 或环境变量中设置 MODEL_ID 和 ANTHROPIC_API_KEY（或 ANTHROPIC_AUTH_TOKEN）")
-        if require_credentials and (self.api_key in {"your-api-key", "sk-ant-xxx"} or self.model == "your-model-id"):
+            raise ConfigError("请在 .env 或环境变量中设置 LLM_MODEL（兼容 MODEL_ID）"
+                              "和 LLM_API_KEY（兼容 ANTHROPIC_API_KEY / OPENAI_API_KEY / ANTHROPIC_AUTH_TOKEN）")
+        if require_credentials and (self.api_key in PLACEHOLDER_KEYS or self.auth_token in PLACEHOLDER_KEYS
+                                    or self.model == "your-model-id"):
             raise ConfigError("请将 .env 中的示例 API key 和模型名替换为你自己的配置")
 
     @classmethod
@@ -40,21 +62,37 @@ class Settings:
         # Never search parents or expand ${...} using unrelated process secrets.
         values = dict(dotenv_values(env_file, interpolate=False)) if env_file and env_file.is_file() else {}
         values.update(os.environ)
-        def value(name, default=None):
-            return values.get(name) or default
+
+        def pick(names):
+            for name in names:
+                found = values.get(name)
+                if found:
+                    return found
+            return None
+
+        def boolean(name, default):
+            raw = str(values.get(name, default)).strip().lower()
+            if raw not in BOOLEANS:
+                raise ValueError(f"{name} must be true/false")
+            return BOOLEANS[raw]
+
+        protocol = str(pick(("MODEL_PROTOCOL",)) or "anthropic").strip().lower()
+        if protocol not in PROTOCOLS:
+            raise ConfigError("MODEL_PROTOCOL 只能是 anthropic 或 openai")
         try:
-            memory = str(value("ENABLE_MEMORY", "true")).lower()
-            if memory not in {"true", "false", "1", "0"}:
-                raise ValueError("ENABLE_MEMORY must be true/false")
             return cls(
-                workspace=workspace.resolve(), model=value("MODEL_ID", ""),
-                api_key=value("ANTHROPIC_API_KEY", ""), auth_token=value("ANTHROPIC_AUTH_TOKEN", ""),
-                base_url=value("ANTHROPIC_BASE_URL"), fallback_model=value("FALLBACK_MODEL_ID"),
-                evaluator_model=value("GOAL_EVALUATOR_MODEL_ID"),
-                max_turns=int(value("MAX_TURNS", "40")),
-                goal_block_cap=int(value("GOAL_STOP_BLOCK_CAP", "8")),
-                api_timeout=float(value("API_TIMEOUT", "120")), enable_memory=memory in {"true", "1"},
+                workspace=workspace.resolve(), protocol=protocol,
+                model=pick(MODEL_NAMES) or "",
+                api_key=pick(CREDENTIAL_NAMES[protocol]) or "",
+                auth_token=pick(TOKEN_NAMES) or "",
+                base_url=pick(BASE_URL_NAMES[protocol]),
+                fallback_model=pick(("FALLBACK_MODEL_ID",)),
+                evaluator_model=pick(("GOAL_EVALUATOR_MODEL_ID",)),
+                max_turns=int(pick(("MAX_TURNS",)) or 40),
+                goal_block_cap=int(pick(("GOAL_STOP_BLOCK_CAP",)) or 8),
+                api_timeout=float(pick(("API_TIMEOUT",)) or 120),
+                enable_memory=boolean("ENABLE_MEMORY", "true"),
+                keep_reasoning=boolean("LLM_KEEP_REASONING", "true"),
             )
         except (ValueError, TypeError) as exc:
-            raise ConfigError("配置格式错误，请检查轮数、超时和 ENABLE_MEMORY") from exc
-
+            raise ConfigError("配置格式错误，请检查轮数、超时和 ENABLE_MEMORY / LLM_KEEP_REASONING") from exc

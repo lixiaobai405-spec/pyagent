@@ -9,7 +9,12 @@ description = "A standalone Python coding agent integrated from learn-claude-cod
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["anthropic>=0.25.0", "python-dotenv>=1.0.0", "PyYAML>=6.0"]
+dependencies = [
+    "anthropic>=0.25.0",
+    "openai>=3.42.1",
+    "python-dotenv>=1.0.0",
+    "PyYAML>=6.0",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

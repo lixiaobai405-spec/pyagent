@@ -1055,10 +1055,35 @@ git commit -m "feat(llm): classify retryable errors by status code"
 ## Task 7：测试环境隔离
 
 **Files:**
+- Create: `tests/integration/conftest.py`
 - Modify: `tests/integration/test_cli.py:8-9`
 - Modify: `tests/integration/test_examples.py:17`
 
-- [ ] **Step 1: 修改 `test_cli.py`**
+**背景**：本机 `NO_PROXY` 中含带方括号的 IPv6 条目 `[::1]`，`httpx2` 会把它解析成 `all://[::1]` 代理挂载并抛 `InvalidURL: Invalid port: ':1]'`，导致任何构造真实 SDK 客户端的测试失败。该值由宿主进程注入，无法从命令行清理，只能在测试进程内隔离。
+
+- [ ] **Step 1: 新建 `tests/integration/conftest.py`**
+
+```python
+"""隔离宿主环境里的畸形代理配置，避免无关测试因 httpx 解析失败。"""
+
+import os
+
+import pytest
+
+
+def _clean_no_proxy(raw):
+    return ",".join(part for part in raw.split(",") if part and "[" not in part)
+
+
+@pytest.fixture(autouse=True)
+def clean_proxy_env(monkeypatch):
+    for name in ("NO_PROXY", "no_proxy"):
+        raw = os.environ.get(name)
+        if raw:
+            monkeypatch.setenv(name, _clean_no_proxy(raw))
+```
+
+- [ ] **Step 2: 修改 `test_cli.py`**
 
 ```python
 ENV_PREFIXES = ("ANTHROPIC_", "OPENAI_", "LLM_", "MODEL_")
@@ -1072,7 +1097,7 @@ def run(*args, cwd):
                           env=env, capture_output=True, text=True, encoding="utf-8", timeout=30)
 ```
 
-- [ ] **Step 2: 修改 `test_examples.py`**
+- [ ] **Step 3: 修改 `test_examples.py`**
 
 ```python
 ENV_PREFIXES = ("ANTHROPIC_", "OPENAI_", "LLM_", "MODEL_")
@@ -1084,16 +1109,16 @@ def clean_env():
 
 并把第 17 行改为 `env = clean_env()`。
 
-- [ ] **Step 3: 运行测试**
+- [ ] **Step 4: 运行测试**
 
 Run: `.\.venv\Scripts\python.exe -m pytest tests/integration -q`
-Expected: 全部 PASS。
+Expected: 全部 PASS，包括此前因 `NO_PROXY` 失败的 `test_real_sdk_constructor_uses_exactly_one_explicit_credential` 三条。
 
-- [ ] **Step 4: 提交**
+- [ ] **Step 5: 提交**
 
 ```bash
-git add tests/integration/test_cli.py tests/integration/test_examples.py
-git commit -m "test: isolate LLM_* and OPENAI_* env from subprocess tests"
+git add tests/integration/conftest.py tests/integration/test_cli.py tests/integration/test_examples.py
+git commit -m "test: isolate LLM_* env and malformed proxy settings"
 ```
 
 ---

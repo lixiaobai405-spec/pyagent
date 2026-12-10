@@ -62,6 +62,25 @@ def test_connection_error_is_retried_without_degrade():
     assert calls == ["primary", "primary"]
 
 
+def test_rate_limit_is_retried_without_degrade():
+    calls = []
+    delays = []
+
+    class RateLimitError(Exception):
+        status_code = 429
+
+    def operation(name):
+        calls.append(name)
+        if len(calls) < 3:
+            raise RateLimitError("Too many requests")
+        return "success"
+
+    state = RecoveryState("primary")
+    assert RecoveryPolicy("fallback", sleep=delays.append).call(operation, state) == "success"
+    assert calls == ["primary", "primary", "primary"]
+    assert len(delays) == 2
+
+
 def test_max_retries_is_reported():
     class APIConnectionError(Exception):
         pass

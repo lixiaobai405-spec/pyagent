@@ -1,4 +1,4 @@
-"""当前只实现进程内模拟服务；真实 transport 属于后续扩展。"""
+"""适配进程内教学示例与手动连接的 MCP 服务。"""
 
 from .adapter import MCPManager
 from .client import MCPClient

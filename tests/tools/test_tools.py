@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 import threading
 
 import pytest
@@ -48,6 +50,40 @@ def test_file_tools_use_effective_cwd_and_refuse_parent_escape(tmp_path):
         files.write("../outside.txt", "no")
 
 
+def test_glob_prunes_user_data_before_enumeration(tmp_path, monkeypatch):
+    task = tmp_path / "task"
+    source = task / "src"
+    source.mkdir(parents=True)
+    (task / "top.py").touch()
+    (source / "public.py").touch()
+    (source / ".hidden.py").touch()
+    patterns = ("**/*.py", "src/p?blic.py", "./src/*.py", "**/", "src/**", str(task / "**" / "*.py"))
+    ordinary = FileTools(Workspace(tmp_path), lambda: task)
+    expected = {pattern: ordinary.glob(pattern) for pattern in patterns}
+
+    home = task / "user-data"
+    (home / "state").mkdir(parents=True)
+    (home / "state" / "private.py").touch()
+    alias = task / "alias-to-user-data"
+    try:
+        alias.symlink_to(home, target_is_directory=True)
+    except OSError:
+        pass
+
+    scanned = []
+    real_scandir = os.scandir
+
+    def observed_scandir(path):
+        scanned.append(Path(path).resolve())
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", observed_scandir)
+    files = FileTools(Workspace(tmp_path, excluded_root=home), lambda: task)
+    assert {pattern: files.glob(pattern) for pattern in patterns} == expected
+    assert files.glob("user-data/**/*.py") == "(no matches)"
+    assert scanned and all(not path.is_relative_to(home.resolve()) for path in scanned)
+
+
 def test_approval_precedes_handler_and_post_hook(tmp_path):
     called = []
     registry = ToolRegistry()
@@ -62,7 +98,8 @@ def test_approval_precedes_handler_and_post_hook(tmp_path):
 
 def test_no_new_destructive_tool_is_exposed(make_session):
     names = make_session([]).components.registry.names()
-    assert len(names) == 27
+    assert len(names) == 29 and "search_text" in names and "compact" not in names
+    assert "wait_background" in names
     assert "create_worktree" in names and "remove_worktree" not in names
 
 
@@ -75,7 +112,7 @@ def test_stopping_during_approval_does_not_start_the_command(tmp_path):
         return "y"
     permissions = PermissionPolicy(Workspace(tmp_path), ConsoleBroker(approve))
     hooks = HookRegistry()
-    hooks.register("PreToolUse", permissions.check)
     registry = ToolRegistry([Tool("bash", "test", object_schema(), lambda command: called.append(command))])
-    result = ToolExecutor(registry, hooks, stop_event=stop).execute(ToolCall("a", "bash", {"command": "do not run"}))
+    result = ToolExecutor(registry, hooks, stop_event=stop, permissions=permissions).execute(
+        ToolCall("a", "bash", {"command": "do not run"}), foreground=True)
     assert "cancelled" in result.lower() and called == []

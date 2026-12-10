@@ -72,6 +72,9 @@ CONFIG_ENV_NAMES = (
     "OPENAI_API_KEY", "OPENAI_BASE_URL", "MODEL_ID", "MODEL_PROTOCOL",
     "ENABLE_MEMORY", "MAX_TURNS", "GOAL_STOP_BLOCK_CAP", "API_TIMEOUT",
     "FALLBACK_MODEL_ID", "GOAL_EVALUATOR_MODEL_ID",
+    "ENABLE_WEB", "MIMO_SEARCH_API_KEY", "WEB_SEARCH_MODEL", "WEB_SEARCH_MAX_KEYWORDS", "WEB_TIMEOUT",
+    "WEB_SEARCH_PROVIDER", "TAVILY_API_KEY", "TAVILY_SEARCH_DEPTH", "TAVILY_USD_PER_CREDIT",
+    "AMAP_MAPS_API_KEY", "CONTEXT7_API_KEY",
 )
 
 
@@ -80,3 +83,17 @@ def clean_config_env(monkeypatch):
     """测试不依赖开发者 shell 中导出的模型配置。"""
     for name in CONFIG_ENV_NAMES:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def isolate_agent_home(tmp_path, monkeypatch):
+    """真实 CLI 和子进程测试与本机用户数据隔离。"""
+    monkeypatch.setenv("PYAGENT_HOME", str(tmp_path / "agent-home"))
+
+
+@pytest.fixture(autouse=True)
+def model_directory(tmp_path, monkeypatch):
+    """Keep installed model defaults and local credential files out of tests."""
+    root = tmp_path / "model"
+    monkeypatch.setattr("python_agent.model_profiles.MODEL_ROOT", root)
+    return root

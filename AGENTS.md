@@ -1,16 +1,21 @@
 # 项目协作约定
 
-- 默认中文交流，项目是 Python CLI Agent，入口 `python -m python_agent`。
-- 使用 `.venv\Scripts\python.exe`；依赖在 `pyproject.toml`，验收版本在 `uv.lock`。不使用全局 Python 运行项目或测试。
-- 执行位置是本目录 `D:\codex-pj\python_agent\python_agent`。源码位于 `src/python_agent/`，测试位于 `tests/`。
-- 机制源码来自 MIT 许可课程，修改需保留 `LICENSE` 和 `NOTICE.md` 来源信息。不要重新依赖相邻课程目录。
-- 结构：`core/` 会话与循环，`llm/` 模型接口，`tools/` 基础工具，`mechanisms/` 机制，`infrastructure/` 底层能力；`bootstrap.py` 显式组装。使用普通导入和实例状态，禁止重新引入旧动态模块加载/模块全局状态注入。
-- 变更核心工具循环时检查工具调用/结果配对、通知、Goal、压缩和权限。任务不能反向导入团队，用显式 guard/callback 协作。
-- Windows Shell 使用 PowerShell 7；`bash` 是兼容上游的工具名称，不代表运行 Unix Bash。
-- 文件锁统一使用 `infrastructure/locking.py`，不要无条件导入 `fcntl`。涉及并发持久化必须验证跨进程互斥。
-- 不读取或打印真实 `.env` 内容；结构参考 `.env.example`。配置加载不得覆盖进程环境变量或自动向上搜索。
-- 默认只运行模拟模型和离线测试；真实 API、外部 MCP、部署、Git commit/push 需用户明确授权。
-- 常规验证：`.\.venv\Scripts\python.exe -m pytest -q` 与 `.\.venv\Scripts\python.exe -m compileall -q src`。
-- 不把 `.venv`、真实配置和工作区运行数据提交到仓库。不覆盖相邻 `learn-claude-code` 的文件。
-- 每个机制同步维护 `docs/mechanisms/<机制>.md`、`examples/<机制>.py` 与行为测试。示例从项目根 `python -m examples.<机制>` 运行，必须默认离线、使用临时数据目录、复用正式组件。
-- 保留 `start.cmd` / `start.ps1` 一键启动方式。旧实现备份在 `.venv/refactor-baseline/`，不属于运行依赖或发布内容。
+默认中文交流。
+
+## 项目文档
+
+- 修改项目文件前，阅读 [项目长期约定](docs/conventions/README.md)。
+- 安装依赖、启动项目、执行测试或调整技术方案前，阅读 [技术栈与运行环境](docs/environment/README.md)。
+- 接手新一轮开发或核对交付状态时，阅读 [项目开发进度](docs/progress/README.md)，按需打开对应记录。
+
+## 约定与环境变更
+
+涉及项目长期约定、技术栈或运行环境的变更，先在对话中说明现状、方案和原因，以及对启动、配置、数据或兼容性的实际影响，等用户明确同意后再实施。完成并验证后，在同一轮同步更新相应的长期约定或技术环境文档。
+
+## 开发进度
+
+以 **0.1.0 课程整合版**为基线。每交付一个可独立验收的完整功能或模块，在本轮收尾时自动更新进度索引和对应记录，注明完成范围、验证结果与待验收事项。跨回合继续同一功能时，沿用原记录。
+
+## 对话归档
+
+回答值得后续回查的项目问题时，按 [项目讨论归档](docs/discussions/README.md) 分类并在本轮保存。用户说「记下来」时归档指定内容，说「这条不记」时跳过。

@@ -1,9 +1,16 @@
 # Adapted from learn-claude-code; MIT, shareAI Lab. See LICENSE and NOTICE.md.
+from dataclasses import dataclass
+from hashlib import sha256
 import json
 import re
 import yaml
 
 MEMORY_TYPES = ("user", "feedback", "project", "reference")
+MEMORY_STATUSES = ("active", "disabled")
+MEMORY_WRITE_SOURCES = ("manual", "auto")
+MEMORY_ID = re.compile(r"mem_[0-9a-f]{32}")
+_OPENING = re.compile(r"\ufeff?---[ \t]*\r?\n")
+_CLOSING = re.compile(r"^---[ \t]*(?:\r?\n|\Z)", re.MULTILINE)
 TEMPORARY_MEMORY_MARKERS = (
     "this session",
     "current session",
@@ -30,60 +37,150 @@ CONSOLIDATE_THRESHOLD = 10
 CONSOLIDATE_INPUT_CHAR_LIMIT = 20000
 
 
+class MemoryConflictError(ValueError):
+    """A proposed save no longer matches the working copy."""
+
+    def __init__(self, message: str, *, current: "MemoryRecord | None" = None):
+        super().__init__(message)
+        self.current = current
+
+
+@dataclass(frozen=True)
+class MemoryDraft:
+    name: str
+    type: str
+    description: str
+    body: str
+
+    def validate(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("Memory name cannot be empty")
+        if self.type not in MEMORY_TYPES:
+            raise ValueError(f"Unknown memory type: {self.type}")
+        if any(not isinstance(value, str) or not value.strip() for value in (self.description, self.body)):
+            raise ValueError("Memory description and body cannot be empty")
+
+    def metadata(self) -> dict:
+        return {"name": self.name, "type": self.type, "description": self.description}
+
+    @property
+    def content_key(self) -> tuple[str, str, str, str]:
+        return (self.name, self.type, self.description.replace("\r\n", "\n"), self.body.replace("\r\n", "\n"))
+
+    def to_document(self) -> str:
+        return render_memory_document(self)
+
+    @classmethod
+    def from_document(cls, text: str) -> "MemoryDraft":
+        metadata, body = parse_frontmatter(text)
+        draft = cls(metadata.get("name", ""), metadata.get("type", ""), metadata.get("description", ""), body)
+        draft.validate()
+        return draft
+
+
+@dataclass(frozen=True)
+class MemoryRecord:
+    id: str | None
+    filename: str
+    name: str
+    type: str
+    description: str
+    body: str
+    status: str
+    created_via: str
+    updated_via: str
+    merged_from: tuple[str, ...]
+    revision: str
+
+    @property
+    def draft(self) -> MemoryDraft:
+        return MemoryDraft(self.name, self.type, self.description, self.body)
+
+
+def _frontmatter(text: str):
+    """Return the parsed metadata and the original header/body boundaries."""
+    opening = _OPENING.match(text)
+    closing = _CLOSING.search(text, opening.end()) if opening else None
+    if closing is None:
+        return None, opening, closing
+    try:
+        metadata = yaml.safe_load(text[opening.end():closing.start()])
+    except yaml.YAMLError:
+        return None, opening, closing
+    if metadata is None:
+        metadata = {}
+    return (metadata if isinstance(metadata, dict) else None), opening, closing
+
+
+def _without_newline(text: str) -> str:
+    # The ending newline is the Markdown file's terminator. Preserve the
+    # indentation and any additional blank lines that are part of its body.
+    return text[:-2] if text.endswith("\r\n") else text.removesuffix("\n")
+
 
 def parse_frontmatter(text: str) -> tuple[dict, str]:
-    if not text.startswith("---\n"):
-        return {}, text
-    parts = text.split("---", 2)
-    if len(parts) < 3:
-        return {}, text
-    try:
-        metadata = yaml.safe_load(parts[1]) or {}
-    except yaml.YAMLError:
-        return {}, text
-    if not isinstance(metadata, dict):
-        return {}, text
-    return metadata, parts[2].lstrip()
+    metadata, _, closing = _frontmatter(text)
+    if metadata is None:
+        return {}, _without_newline(text)
+    newline = "\r\n" if closing.group().endswith("\r\n") else "\n"
+    body = text[closing.end():].removeprefix(newline)
+    return metadata, body.removesuffix(newline)
+
+
+def render_memory_document(draft: MemoryDraft, metadata: dict | None = None) -> str:
+    header = yaml.safe_dump({**(metadata or {}), **draft.metadata()}, sort_keys=False, allow_unicode=True)
+    return f"---\n{header}---\n\n{draft.body}\n"
+
+
+def set_memory_metadata(text: str, changes: dict) -> str:
+    """Update frontmatter without reformatting the saved Markdown body."""
+    metadata, opening, closing = _frontmatter(text)
+    if metadata is None:
+        newline = "\r\n" if text.endswith("\r\n") else "\n"
+        header = yaml.safe_dump(changes, sort_keys=False, allow_unicode=True, line_break=newline)
+        return f"---{newline}{header}---{newline}{newline}{text}"
+
+    newline = "\r\n" if opening.group().endswith("\r\n") else "\n"
+    if changes.keys().isdisjoint(metadata):
+        # The upgrade path can retain old YAML formatting and comments too.
+        addition = yaml.safe_dump(changes, sort_keys=False, allow_unicode=True, line_break=newline)
+        result = text[:closing.start()] + addition + text[closing.start():]
+        found, _, _ = _frontmatter(result)
+        if found is not None and changes.items() <= found.items():
+            return result
+    header = yaml.safe_dump({**metadata, **changes}, sort_keys=False, allow_unicode=True, line_break=newline)
+    return text[:opening.end()] + header + text[closing.start():]
+
+
+def read_memory_record(filename: str, document: bytes) -> MemoryRecord:
+    metadata, body = parse_frontmatter(document.decode("utf-8"))
+    memory_id = metadata.get("id")
+    if not isinstance(memory_id, str) or not MEMORY_ID.fullmatch(memory_id):
+        memory_id = None
+    sources = metadata.get("merged_from")
+    return MemoryRecord(
+        id=memory_id,
+        filename=filename,
+        name=str(metadata.get("name") or filename.rsplit(".", 1)[0]),
+        type=str(metadata.get("type") or "project"),
+        description=str(metadata.get("description") or ""),
+        body=body,
+        status="disabled" if metadata.get("status") == "disabled" else "active",
+        created_via=str(metadata.get("created_via") or "legacy") if memory_id else "legacy",
+        updated_via=str(metadata.get("updated_via") or "legacy") if memory_id else "legacy",
+        merged_from=tuple(source for source in sources if isinstance(source, str) and MEMORY_ID.fullmatch(source))
+        if memory_id and isinstance(sources, list) else (),
+        revision=sha256(document).hexdigest(),
+    )
+
 
 def memory_slug(name: str) -> str:
     slug = re.sub(r"[^\w]+", "-", name.lower()).strip("-_")
     return slug or "memory"
 
-def _normalized_memory_text(value: str) -> str:
-    return " ".join(value.lower().split())
-
-def should_store_memory(candidate: dict, existing: list[dict]) -> bool:
-    """Accept durable records that are not temporary or already stored."""
-    if not isinstance(candidate, dict):
-        return False
-    if candidate.get("scope") != "persistent":
-        return False
-    if candidate.get("type") not in MEMORY_TYPES:
-        return False
-
-    name = str(candidate.get("name", "")).strip()
-    description = str(candidate.get("description", "")).strip()
-    body = str(candidate.get("body", "")).strip()
-    if not name or not description or not body:
-        return False
-
-    candidate_text = _normalized_memory_text(f"{name}\n{description}\n{body}")
-    if any(marker in candidate_text for marker in TEMPORARY_MEMORY_MARKERS):
-        return False
-
-    slug = memory_slug(name)
-    normalized_description = _normalized_memory_text(description)
-    normalized_body = _normalized_memory_text(body)
-    for memory in existing:
-        if memory_slug(str(memory.get("name", ""))) == slug:
-            return False
-        if _normalized_memory_text(
-            str(memory.get("description", ""))
-        ) == normalized_description:
-            return False
-        if _normalized_memory_text(str(memory.get("body", ""))) == normalized_body:
-            return False
-    return True
+def is_temporary_memory(text: str) -> bool:
+    text = " ".join(text.lower().split())
+    return any(marker in text for marker in TEMPORARY_MEMORY_MARKERS)
 
 def memory_document(name: str, mem_type: str, description: str, body: str) -> str:
     metadata = yaml.safe_dump(

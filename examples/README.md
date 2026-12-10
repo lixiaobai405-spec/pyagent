@@ -12,17 +12,31 @@
 | --- | --- | --- |
 | [`basic_loop`](basic_loop.py) | 最小会话与工具结果配对 | [Agent loop](../docs/mechanisms/agent_loop.md) |
 | [`tool_use`](tool_use.py) | 注册、执行、文件工具 | [tools](../docs/mechanisms/tools.md) |
+| [`repo_map`](repo_map.py) | 本地 Python 文件、定义和行号索引 | [代码库地图](../docs/mechanisms/repo_map.md) |
+| [`project_overview`](project_overview.py) | 首次采集、修改 README 后刷新、普通请求使用最新概览 | [项目概览](../docs/mechanisms/project_overview.md) |
 | [`permissions`](permissions.py) | 路径、拒绝词、交互拒绝 | [permissions](../docs/mechanisms/permissions.md) |
 | [`hooks`](hooks.py) | 执行前后回调及阻断 | [hooks](../docs/mechanisms/hooks.md) |
 | [`todos`](todos.py) | 会话内清单整体更新 | [todos](../docs/mechanisms/todos.md) |
-| [`skills`](skills.py) | 摘要目录与按需加载 | [skills](../docs/mechanisms/skills.md) |
+| [`skills`](skills.py) | 工作区技能目录、按需加载与刷新 | [skills](../docs/mechanisms/skills.md) |
 | [`subagents`](subagents.py) | 独立消息历史与摘要返回 | [subagents](../docs/mechanisms/subagents.md) |
 | [`background`](background.py) | 任务编号与完成通知 | [background](../docs/mechanisms/background.md) |
+| [`execution_receipts`](execution_receipts.py) | 真实本地进程、失败回执和重新验收 | [执行与验收](../docs/mechanisms/verification.md) |
+| [`repetition`](repetition.py) | 无变化失败复用、显式重跑和宿主提示 | [重复工具观察](../docs/mechanisms/repetition.md) |
 | [`context`](context.py) | 输出保存与对话摘要 | [context](../docs/mechanisms/context.md) |
 | [`mcp`](mcp.py) | 模拟工具发现和权限 | [MCP](../docs/mechanisms/mcp.md) |
+| [`mcp_local`](mcp_local.py) | 真实 stdio 子进程、只读文档搜索和终端追踪 | [MCP](../docs/mechanisms/mcp.md) |
+| [`mcp_external`](mcp_external.py) | 离线解释天气代码，可显式连接真实天气、Microsoft Learn、Context7 或高德地图 | [MCP](../docs/mechanisms/mcp.md#离线示例) |
 | [`openai_protocol`](openai_protocol.py) | 离线演示 OpenAI 协议的消息翻译，不联网 | [LLM Protocol](../docs/mechanisms/llm_protocol.md) |
+| [`responses_protocol`](responses_protocol.py) | Responses 工具和推理项目回放，不联网 | [Responses](../docs/mechanisms/responses.md) |
+| [`usage`](usage.py) | 临时账本、缓存 token 与人民币费用，不联网 | [usage](../docs/mechanisms/usage.md) |
+| [`web`](web.py) | MiMo模拟搜索、模拟网页、插件费用，不联网 | [web](../docs/mechanisms/web.md) |
+| [`tavily`](tavily.py) | 独立搜索服务、credits/USD计量，不联网 | [web](../docs/mechanisms/web.md) |
+| [`centralized_storage`](centralized_storage.py) | 按工作区集中保存追踪和模拟用量 | [集中存储](../docs/mechanisms/centralized_storage.md) |
+| [`conversation_sessions`](conversation_sessions.py) | 模拟两次启动、续接及按轮回看 | [普通会话](../docs/mechanisms/conversation_sessions.md) |
+| [`conversation_context`](conversation_context.py) | 终端补充说明、记忆排除、按问答重建与首次新回复前的续接 | [上下文管理](../docs/mechanisms/context.md) |
+| [`terminal_trace`](terminal_trace.py) | 实时命令输出、审批和离线历史查询 | [终端执行追踪](../docs/mechanisms/terminal_trace.md) |
 | [`recovery`](recovery.py) | 重试与备用模型 | [recovery](../docs/mechanisms/recovery.md) |
-| [`memory`](memory.py) | 长期记忆存储与检索 | [memory](../docs/mechanisms/memory.md) |
+| [`memory`](memory.py) | 人工新增、自动更正、停用恢复、召回排除与合并 | [工作区记忆](../docs/mechanisms/memory.md) |
 | [`goals`](goals.py) | 完成条件与停止判断 | [goals](../docs/mechanisms/goals.md) |
 | [`tasks`](tasks.py) | 持久任务与依赖 | [tasks](../docs/mechanisms/tasks.md) |
 | [`teams`](teams.py) | 邮箱、协作与协议 | [teams](../docs/mechanisms/teams.md) |

@@ -1,0 +1,8 @@
+[providers.mimo]
+protocol = "anthropic"
+base_url = "https://api.xiaomimimo.com/anthropic"
+credential = { file = ".env", env = "MIMO_API_KEY" }
+
+[models.mimo-flash]
+provider = "mimo"
+model = "mimo-v2.6-flash"

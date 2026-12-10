@@ -26,10 +26,18 @@ class ContextBudget:
         self.outputs, self.transcripts = outputs, transcripts
 
     def tool_result_budget(self, messages, max_chars=200000):
-        if not messages or not is_tool_result_message(messages[-1]):
+        # Scheduled jobs and team/background notifications can follow an unseen result.
+        for message in reversed(messages):
+            if is_tool_result_message(message):
+                break
+            if message["role"] == "assistant":
+                return messages
+        else:
             return messages
-        blocks = [block for block in messages[-1]["content"] if block.get("type") == "tool_result"]
+        blocks = [block for block in message["content"] if block.get("type") == "tool_result"]
         total = sum(len(str(block.get("content", ""))) for block in blocks)
+        if total <= max_chars:
+            return messages
         for block in sorted(blocks, key=lambda item: len(str(item.get("content", ""))), reverse=True):
             if total <= max_chars:
                 break
@@ -65,8 +73,8 @@ class ContextBudget:
             content = str(block.get("content", ""))
             if len(content) <= 120:
                 continue
-            path = self.outputs.persisted_path(content) or self.outputs.save(block.get("tool_use_id", "unknown"), content)
-            block["content"] = f"[Earlier tool result saved at {path}]"
+            reference = self.outputs.persisted_reference(content) or self.outputs.save(block.get("tool_use_id", "unknown"), content)
+            block["content"] = f"[Earlier tool result saved at {reference}]"
         return messages
 
     def fit_tool_results(self, messages, target_chars):

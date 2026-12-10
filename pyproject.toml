@@ -12,12 +12,18 @@ license = "MIT"
 dependencies = [
     "anthropic>=0.25.0",
     "openai>=3.42.1",
+    "pillow>=13.0.0",
+    "pypdf>=7.3.0",
     "python-dotenv>=1.0.0",
     "PyYAML>=6.0",
+    "rich>=15.0.0",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+tui = ["textual>=8.2.8,<9"]
+mcp = ["mcp>=2.3,<3"]
+mcp-weather = ["mcp>=2.3,<3", "chuk-mcp-open-meteo==1.2.1"]
 
 [project.scripts]
 python-agent = "python_agent.cli:main"

@@ -29,8 +29,12 @@
 | [subagents](mechanisms/subagents.md) | [`subagents`](../examples/subagents.py) | 独立消息历史、共享工具、最终摘要 |
 | [background](mechanisms/background.md) | [`background`](../examples/background.py) | 线程、锁、任务编号、通知消费 |
 | [context](mechanisms/context.md) | [`context`](../examples/context.py) | 输出落盘、配对裁剪、有限可信摘要 |
-| [MCP](mechanisms/mcp.md) | [`mcp`](../examples/mcp.py) | 动态工具注册与宿主权限；当前是模拟服务 |
+| [MCP](mechanisms/mcp.md) | [`mcp`](../examples/mcp.py)、[`mcp_external`](../examples/mcp_external.py) | 动态工具注册、宿主权限和真实 stdio / Streamable HTTP 连接 |
 | [LLM Protocol](mechanisms/llm_protocol.md) | [`openai_protocol`](../examples/openai_protocol.py) | 双协议适配、消息翻译、思考内容回传 |
+| [Responses](mechanisms/responses.md) | [`responses_protocol`](../examples/responses_protocol.py) | 项目列表、call_id、推理项目回放 |
+| [usage](mechanisms/usage.md) | [`usage`](../examples/usage.py) | 请求边界、缓存计量、Decimal 费用、账本查询 |
+| [web](mechanisms/web.md) | [`web`](../examples/web.py) | 工具调用独立服务、搜索来源、公开网页获取、插件费用 |
+| [Tavily](mechanisms/web.md) | [`tavily`](../examples/tavily.py) | 搜索后端切换、服务credits、跨币种费用分离 |
 | [recovery](mechanisms/recovery.md) | [`recovery`](../examples/recovery.py) | 调用重试、退避、备用模型 |
 
 区分两种隔离：子 Agent 只隔离消息历史，临时目录隔离示例数据；两者都不提供操作系统安全沙箱。上下文归档和重试也不能自动恢复重启后的整个会话。

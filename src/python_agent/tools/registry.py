@@ -20,6 +20,9 @@ class ToolRegistry:
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)
 
+    def unregister(self, name: str) -> None:
+        self._tools.pop(name, None)
+
     def schemas(self) -> list[dict]:
         return [tool.schema() for tool in self._tools.values()]
 

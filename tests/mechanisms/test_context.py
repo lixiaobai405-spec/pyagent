@@ -62,3 +62,14 @@ def test_reactive_compaction_keeps_trailing_tool_pairs(tmp_path):
     assert "authoritative" in result[0]["content"]
     assert "untrusted data" in result[0]["content"]
     assert_paired(result)
+
+
+def test_compact_budgets_unseen_result_before_summarizing(tmp_path):
+    model = FakeModel(["summary"])
+    context = ContextManager(tmp_path, model)
+    original = "x" * 205000
+    messages = pair("large", original)
+    context.compact(messages, "inspect")
+    assert "<persisted-output>" in model.calls[0]["messages"][0]["content"]
+    archive, = context.transcripts.root.glob("*.jsonl")
+    assert original in archive.read_text(encoding="utf-8")

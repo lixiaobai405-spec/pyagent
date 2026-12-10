@@ -1,4 +1,5 @@
 """队友工具组装、模型循环、idle 认领和退出清理。"""
+from ...core.prompts import skill_catalog_prompt
 from ...tools.base import Tool, object_schema
 from ..tasks.tools import build_tools
 
@@ -27,6 +28,9 @@ def execute_tool(team, name, executor, call):
 def run_teammate(team, name, role, prompt, task_id, require_plan):
     try:
         tools = build_worker_tools(team, name)
+        skills = team.skills.view() if team.skills is not None else None
+        if skills is not None:
+            tools.extend(skills.tools())
         executor = team.executor_factory(tools)
         if task_id:
             task = team.tasks.load_task(task_id)
@@ -40,11 +44,14 @@ def run_teammate(team, name, role, prompt, task_id, require_plan):
             if handle_inbox(team, name, team.bus.read_inbox(name), messages):
                 break
             if turns >= team.max_turns:
-                team.bus.send(name, "lead", f"Reached max_turns={team.max_turns}", "error")
+                team._send(name, "lead", f"Reached max_turns={team.max_turns}", "error")
                 break
             with team._lock:
                 team.active[name] = "working"
-            response = team.model.complete(messages, system=system, tools=[tool.schema() for tool in tools], max_tokens=8000)
+            current_system = system
+            if skills is not None:
+                current_system += "\n\n" + skill_catalog_prompt(skills.catalog(pin_for_tools=True))
+            response = team.model.complete(messages, system=current_system, tools=[tool.schema() for tool in tools], max_tokens=8000)
             turns += 1
             messages.append({"role": "assistant", "content": response.content})
             if response.tool_calls:
@@ -58,32 +65,31 @@ def run_teammate(team, name, role, prompt, task_id, require_plan):
                 continue
             gate = team.plan_gates.get(name, "not_required")
             if gate != "pending" and response.text.strip():
-                team.bus.send(name, "lead", response.text.strip(), "result")
+                team._send(name, "lead", response.text.strip(), "result")
             waiting = gate == "pending"
             if not waiting:
                 team.tasks.release_completed_assignment(name)
+                team._send(name, "lead", "Waiting for more work.", "idle_notification")
             with team._lock:
                 team.active[name] = "waiting_approval" if waiting else "idle"
-            if not waiting:
-                team.bus.send(name, "lead", "Waiting for more work.", "idle_notification")
             while not team._stopped():
-                inbox = team.bus.wait(name, 0.2)
+                if team._closed.wait(0.2):
+                    break
+                inbox, task = team.take_idle_work(name)
                 if inbox:
                     if handle_inbox(team, name, inbox, messages):
                         return
                     break
-                if team.plan_gates.get(name) != "pending":
-                    task = team.tasks.claim_next_task(name)
-                    if task:
-                        messages.append({"role": "user", "content": f"[Auto-claimed task {task.id}] {task.subject}\n{task.description}\nWork directory: {team.worktrees.cwd_for_owner(name)}"})
-                        break
+                if task:
+                    messages.append({"role": "user", "content": f"[Auto-claimed task {task.id}] {task.subject}\n{task.description}\nWork directory: {team.worktrees.cwd_for_owner(name)}"})
+                    break
     except Exception as exc:
-        team.bus.send(name, "lead", f"{type(exc).__name__}: {exc}", "error")
+        team._send(name, "lead", f"{type(exc).__name__}: {exc}", "error")
     finally:
         try:
             team.tasks.release_owner(name)
         except Exception as exc:
-            team.bus.send(name, "lead", f"Assignment cleanup failed: {exc}", "error")
+            team._send(name, "lead", f"Assignment cleanup failed: {exc}", "error")
         with team._lock:
             team.active.pop(name, None)
             team.plan_gates.pop(name, None)
@@ -103,7 +109,7 @@ def handle_inbox(team, name, inbox, messages):
                          and state is not None and state.type == "shutdown"
                          and state.sender == "lead" and state.target == name and state.status == "pending")
             if valid:
-                team.bus.send(name, "lead", "Shutting down gracefully.", "shutdown_response", {"request_id": request_id, "approve": True})
+                team._send(name, "lead", "Shutting down gracefully.", "shutdown_response", {"request_id": request_id, "approve": True})
                 return True
         elif kind == "plan_approval_response":
             _, notice = team.apply_plan_response(name, msg)

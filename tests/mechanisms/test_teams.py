@@ -97,6 +97,7 @@ def test_plan_blocks_writes_and_completion_then_valid_approval_runs_through_exec
     try:
         assert "spawned" in team.spawn_teammate("alice", "writer", "Do work", task.id, require_plan=True)
         eventually(team.needs_input)
+        assert team.pause_dispatch() == "还有队友计划等待审批。"
         assert not (tmp_path / "result.txt").exists()
         assert "plan status is pending" in tasks.complete_task(task.id, "alice")
         request_id = team.plan_request_ids["alice"]
@@ -168,3 +169,57 @@ def test_idle_worker_claims_new_ready_task(tmp_path):
         assert len(calls) >= 2
     finally:
         team.close()
+
+
+def test_handoff_blocks_while_idle_worker_claims_task(tmp_path, monkeypatch):
+    team, tasks, _ = make_team(tmp_path, FakeModel([ModelResponse([{"type": "text", "text": "idle"}])]))
+    claim_started, release_claim = threading.Event(), threading.Event()
+    claim = tasks.claim_next_task
+
+    def blocked_claim(name):
+        claim_started.set()
+        assert release_claim.wait(3)
+        return claim(name)
+
+    monkeypatch.setattr(tasks, "claim_next_task", blocked_claim)
+    try:
+        team.spawn_teammate("alice", "helper", "wait")
+        assert claim_started.wait(3)
+        team.drain_events()
+        assert team.pause_dispatch() == "还有队友正在工作。"
+    finally:
+        release_claim.set()
+        team.close()
+
+
+def test_handoff_pause_blocks_late_idle_dispatch_and_close_notifications(tmp_path, monkeypatch):
+    team, tasks, _ = make_team(tmp_path, FakeModel([ModelResponse([{"type": "text", "text": "idle"}])]))
+    polled = threading.Event()
+    take_idle_work = team.take_idle_work
+
+    def observe_poll(name):
+        result = take_idle_work(name)
+        polled.set()
+        return result
+
+    def fail_cleanup(_owner):
+        raise OSError("cleanup failed after handoff")
+
+    monkeypatch.setattr(team, "take_idle_work", observe_poll)
+    monkeypatch.setattr(tasks, "release_owner", fail_cleanup)
+    try:
+        team.spawn_teammate("alice", "helper", "wait")
+        eventually(lambda: team.active.get("alice") == "idle")
+        assert team.drain_events()
+        assert team.pause_dispatch() is None
+        task = tasks.create_task("arrived during successor preparation")
+        team.bus.send("lead", "alice", "late inbox fixture")
+        polled.clear()
+        assert polled.wait(3)
+        assert tasks.load_task(task.id).status == "pending"
+        assert team.bus.peek("alice")
+        assert team.handoff_blocker() == "还有未处理的队友消息。"
+        assert len(team.model.calls) == 1
+    finally:
+        team.close()
+    assert not MessageBus(tmp_path).peek("lead")

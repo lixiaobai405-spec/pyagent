@@ -2,7 +2,7 @@
 import secrets
 from pathlib import Path
 
-from .models import Task
+from .models import ClaimResult, Task
 from .store import TaskStore
 
 
@@ -18,7 +18,7 @@ class TaskService:
     def create_task(self, subject: str, description: str = "") -> Task:
         if not subject.strip():
             raise ValueError("Task subject cannot be empty")
-        with self.store.lock():
+        with self.store.lock(create=True):
             while True:
                 task = Task(f"task_{secrets.token_hex(4)}", subject.strip(), description, "pending", None, [])
                 if not self.store.path(task.id).exists():
@@ -71,23 +71,31 @@ class TaskService:
             return self.assignment_versions.get(owner, 0), self.assignments.get(owner, {}).get("task_id")
 
     def claim_task(self, task_id: str, owner: str = "agent") -> str:
+        return self.claim_task_result(task_id, owner).message
+
+    def claim_task_result(self, task_id: str, owner: str = "agent") -> ClaimResult:
         with self.store.lock():
             task = self.load_task(task_id)
             if task.status != "pending" or task.owner:
-                return f"Task {task_id} is {task.status}, cannot claim"
-            if owner in self.assignments or self.owner_task(owner):
-                return f"Owner {owner} must finish the current task before claiming another task"
+                held_id = task_id if task.owner == owner and task.status == "in_progress" else None
+                return ClaimResult("error", task_id, f"Task {task_id} is {task.status}, cannot claim", held_id)
+            assignment = self.assignments.get(owner)
+            held = self.load_task(assignment["task_id"]) if assignment else self.owner_task(owner)
+            if held is not None:
+                return ClaimResult("error", task_id,
+                                   f"Owner {owner} must finish the current task before claiming another task "
+                                   f"(current: {held.id}, status: {held.status})", held.id)
             if not self.can_start(task_id):
-                return f"Blocked by: {task.blockedBy}"
+                return ClaimResult("error", task_id, f"Blocked by: {task.blockedBy}")
             try:
                 cwd = self.assignment_validator(task)
             except ValueError as exc:
-                return f"Cannot claim {task_id}: {exc}"
+                return ClaimResult("error", task_id, f"Cannot claim {task_id}: {exc}")
             task.owner, task.status = owner, "in_progress"
             self.store.save(task)
             self.assignments[owner] = {"task_id": task.id, "cwd": Path(cwd).resolve()}
             self._advance(owner)
-            return f"Claimed {task.id} ({task.subject})"
+            return ClaimResult("ok", task_id, f"Claimed {task.id} ({task.subject})")
 
     def complete_task(self, task_id: str, owner: str = "agent") -> str:
         with self.store.lock():
@@ -129,6 +137,6 @@ class TaskService:
     def claim_next_task(self, owner: str) -> Task | None:
         for task in self.list_tasks():
             if task.status == "pending" and self.can_start(task.id):
-                if self.claim_task(task.id, owner).startswith("Claimed "):
+                if self.claim_task_result(task.id, owner).status == "ok":
                     return self.load_task(task.id)
         return None

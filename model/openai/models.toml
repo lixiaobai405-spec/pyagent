@@ -1,0 +1,12 @@
+[providers.openai]
+protocol = "openai_responses"
+base_url = "https://api.openai.com/v1"
+credential = { file = ".env", env = "OPENAI_API_KEY" }
+
+[models.openai-sol-62]
+provider = "openai"
+model = "gpt-6.2-sol"
+
+[models.openai-terra-61]
+provider = "openai"
+model = "gpt-6.1-terra"

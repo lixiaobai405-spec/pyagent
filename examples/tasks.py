@@ -13,6 +13,9 @@ def main():
         tasks.update_task(process.id, [prepare.id])
         print("依赖未完成：", tasks.claim_task(process.id, "worker"))
         print(tasks.claim_task(prepare.id, "worker"))
+        conflict = tasks.claim_task_result(process.id, "worker")
+        assert conflict.status == "error" and conflict.current_task_id == prepare.id
+        print(conflict.message)
         print(tasks.complete_task(prepare.id, "worker"))
         tasks.release_completed_assignment("worker")
         print("依赖已完成：", tasks.claim_task(process.id, "worker"))

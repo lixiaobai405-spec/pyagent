@@ -38,9 +38,18 @@ def unlock_file(handle) -> None:
 
 
 @contextmanager
-def file_lock(path, *, blocking: bool = True):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a+b") as handle:
+def file_lock(path, *, blocking: bool = True, create: bool = True):
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = path.open("a+b" if create else "rb")
+    except FileNotFoundError:
+        if create:
+            raise
+        # An older or imported journal can lack an accompanying lock file.
+        yield
+        return
+    with handle:
         lock_file(handle, blocking=blocking)
         try:
             yield

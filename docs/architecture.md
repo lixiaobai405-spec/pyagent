@@ -12,6 +12,7 @@ src/python_agent/
 ├── config.py            显式配置读取
 ├── bootstrap.py         创建组件、传入依赖、注册工具
 ├── session.py           稳定的公开会话入口
+├── session_cli.py       工作区与会话的本地管理入口
 ├── core/
 │   ├── models.py         消息、调用、结果和会话状态
 │   ├── loop.py           单轮执行与停止判断
@@ -31,10 +32,12 @@ src/python_agent/
 ├── infrastructure/
 │   ├── workspace.py     路径边界
 │   ├── locking.py       跨平台文件锁
+│   ├── agent_home.py    用户数据目录、工作区登记与数据位置
 │   └── console.py       终端输入输出
 ├── mechanisms/
 │   ├── hooks.py, permissions.py, todos.py, skills.py
 │   ├── subagents.py, background.py, worktrees.py
+│   ├── conversations.py 会话元数据、提交轮次和写入锁
 │   ├── context/         budget、outputs、compaction
 │   ├── memory/          models、store、retrieval、consolidation
 │   ├── tasks/           models、store、service、tools

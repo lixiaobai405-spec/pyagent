@@ -101,3 +101,12 @@ def test_openai_protocol_ignores_anthropic_credentials(tmp_path):
     settings = load(tmp_path, "MODEL_PROTOCOL=openai\nMODEL_ID=m\n"
                               "ANTHROPIC_API_KEY=anthropic-key\nANTHROPIC_BASE_URL=https://anthropic.example\n")
     assert settings.api_key == "" and settings.base_url is None and settings.auth_token == ""
+
+
+def test_mcp_keys_use_own_settings_and_stay_out_of_repr(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONTEXT7_API_KEY", "context7-from-env")
+    settings = load(tmp_path, "LLM_API_KEY=model-only\nAMAP_MAPS_API_KEY=amap-from-file\n"
+                              "CONTEXT7_API_KEY=context7-from-file\n")
+    assert settings.amap_maps_api_key == "amap-from-file"
+    assert settings.context7_api_key == "context7-from-env"
+    assert "amap-from-file" not in repr(settings) and "context7-from-env" not in repr(settings)

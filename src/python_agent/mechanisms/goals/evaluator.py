@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any
+from ...llm.attachment_input import project_attachment_references
 from ...llm.client import ModelClient
 from .models import GoalError, GoalEvaluation, DEFAULT_EVALUATOR_MAX_TOKENS
 
@@ -125,7 +126,7 @@ class PromptGoalEvaluator:
     def _evaluate_sync(
         self, condition: str, messages: list[dict[str, Any]]
     ) -> GoalEvaluation:
-        conversation = transcript_text(messages)
+        conversation = transcript_text(project_attachment_references(messages))
         payload = json.dumps(
             {
                 "completion_condition": condition,

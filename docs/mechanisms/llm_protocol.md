@@ -17,16 +17,18 @@
 
 | 配置 | 含义 |
 | --- | --- |
-| `MODEL_PROTOCOL` | `anthropic`（默认）或 `openai`；其它值在读取配置时报 `ConfigError`，不做隐式推断 |
+| `MODEL_PROTOCOL` | `anthropic`（默认）、`openai`（Chat Completions）或 `openai_responses`；其它值报 `ConfigError`，不做隐式推断 |
 | `LLM_MODEL` | 主模型名称；旧名 `MODEL_ID` |
 | `LLM_API_KEY` | API 密钥；旧名按协议取 `ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，另一协议的旧名不读取 |
 | `LLM_BASE_URL` | 可选兼容服务地址；旧名按协议取 `ANTHROPIC_BASE_URL` 或 `OPENAI_BASE_URL`，另一协议的旧名不读取；留空使用 SDK 默认端点 |
 | `LLM_AUTH_TOKEN` | 认证 token；旧名 `ANTHROPIC_AUTH_TOKEN`（仅 Anthropic 协议） |
-| `LLM_KEEP_REASONING` | 是否保留并回传思考内容，默认 `true`；仅对 OpenAI 协议生效，Anthropic 适配器不读取该值，始终保留并回放 thinking 块 |
+| `LLM_KEEP_REASONING` | 默认 `true`；仅控制 Chat Completions 的 reasoning_content，Anthropic thinking 块和 Responses reasoning 项目始终保留 |
 
 旧名解析按变量名排序：`LLM_*` > 当前协议自己的旧名；另一协议的旧名永不参与解析。例如 `protocol=openai` 时凭据只取 `LLM_API_KEY`、`OPENAI_API_KEY`，不会读取 `ANTHROPIC_API_KEY`，避免把凭据和端点交叉使用。优先级按变量名而不是来源判断，所以即使旧名来自进程环境变量，`.env` 中的 `LLM_*` 仍然生效；只有同名变量才是进程环境变量覆盖 `.env`。模型名只有 `LLM_MODEL` > `MODEL_ID` 两个名字。配置只读取 `--env-file` 指定的一个文件，不向父目录搜索。
 
 ## 数据流
+
+新增 Responses 的项目列表翻译、状态和推理回放见 [Responses 机制](responses.md)，离线运行 `python -m examples.responses_protocol`。三个适配器在实际 SDK 请求边界接入 [用量账本](usage.md)，无需在主循环中猜测费用。两种 OpenAI API 共用 `OPENAI_*` 旧配置别名，保留默认 Anthropic。
 
 `bootstrap` → `provider_for(settings)` 取得 `Provider` → 创建 SDK client 与 `ModelClient` → 主循环调用 `complete(messages, system, tools, max_tokens, model)` → 适配器翻译请求 → SDK 请求 → 响应翻译回 `ModelResponse`。
 

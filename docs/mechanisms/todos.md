@@ -4,6 +4,8 @@
 
 让 Agent 显式列出当前对话的工作进度，帮助长任务保留下一步。清单只在当前服务实例内保存。
 
+模型按需调用 `todo_write`。主循环完成一批工具调用后，直接回传工具结果。工具调用次数不会触发用户角色的待办提醒。
+
 ## 实际入口
 
 [`mechanisms/todos.py`](../../src/python_agent/mechanisms/todos.py)：`TodoList.write()` 校验并整体替换，`items` 保存内容，`tools()` 暴露 `todo_write`。

@@ -63,3 +63,30 @@ def test_failed_persist_does_not_expose_delivery(tmp_path, monkeypatch):
         scheduler.tick(datetime(2026, 11, 2, 10, 0))
     assert not job.pending_delivery
     assert not scheduler.has_pending()
+
+
+def test_handoff_preserves_durable_minute_deduplication(tmp_path):
+    source = Scheduler(tmp_path)
+    durable = source.schedule_job("* * * * *", "durable", durable=True)
+    temporary = source.schedule_job("* * * * *", "temporary")
+    now = datetime(2026, 11, 2, 10, 0)
+    next_minute = now + timedelta(minutes=1)
+    source.tick(now)
+    delivered = source.consume_queue()
+    assert {job.id for job in delivered} == {durable.id, temporary.id}
+    source.acknowledge(delivered)
+
+    source.pause_dispatch()
+    source.tick(next_minute)
+    assert not source.has_pending()
+    successor = Scheduler(tmp_path)
+    source.transfer_fired_markers(successor)
+    successor.tick(now)
+    assert not successor.has_pending()
+    successor.tick(next_minute)
+    assert [job.id for job in successor.consume_queue()] == [durable.id]
+
+    # If target preparation aborts, the original scheduler can still fire the next minute.
+    source.resume_dispatch()
+    source.tick(next_minute)
+    assert {job.id for job in source.consume_queue()} == {durable.id, temporary.id}

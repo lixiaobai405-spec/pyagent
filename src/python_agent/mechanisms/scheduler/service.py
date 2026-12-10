@@ -18,6 +18,7 @@ class Scheduler:
         self._queue: list[CronJob] = []
         self._last_fired: dict[str, str] = {}
         self._lock = threading.RLock()
+        self._dispatch_paused = False
         self._stop = threading.Event()
         self._thread = None
         self.errors: list[str] = []
@@ -68,6 +69,8 @@ class Scheduler:
         now = now or datetime.now()
         marker = now.strftime("%Y-%m-%d %H:%M")
         with self._lock:
+            if self._dispatch_paused:
+                return
             for job in list(self.jobs.values()):
                 if job.pending_delivery or self._last_fired.get(job.id) == marker or not cron_matches(job.cron, now):
                     continue
@@ -113,13 +116,32 @@ class Scheduler:
         with self._lock:
             return bool(self._queue)
 
+    def pause_dispatch(self):
+        with self._lock:
+            self._dispatch_paused = True
+
+    def resume_dispatch(self):
+        with self._lock:
+            self._dispatch_paused = False
+
+    def transfer_fired_markers(self, successor):
+        if self.path != successor.path:
+            raise ValueError("定时任务只能交接给同一工作区的新会话。")
+        with self._lock:
+            markers = {job.id: self._last_fired[job.id] for job in self.jobs.values()
+                       if job.durable and job.id in self._last_fired}
+        with successor._lock:
+            successor._last_fired.update({job_id: marker for job_id, marker in markers.items()
+                                         if job_id in successor.jobs and successor.jobs[job_id].durable})
+
     def start(self):
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return
             self._stop.clear()
-            self._thread = threading.Thread(target=self._run, name="agent-cron", daemon=True)
-            self._thread.start()
+            thread = threading.Thread(target=self._run, name="agent-cron", daemon=True)
+            thread.start()
+            self._thread = thread
 
     def _run(self):
         while not self._stop.wait(1):

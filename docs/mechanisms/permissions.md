@@ -10,7 +10,24 @@
 
 ## 数据流
 
-将 `policy.check` 注册到 `HookRegistry.register("PreToolUse", policy.check)`。`ToolExecutor.execute()` 先触发钩子；返回非空字符串代表阻止执行。文件调用检查工作区路径；Shell 检查有限拒绝词并逐条询问；动态 MCP 工具读取宿主设置的 `mcp_policies`，未明确允许时询问。异步线程不能交互审批，会直接拒绝。
+`ToolExecutor.execute()` 先检查宿主权限，再触发其他 `PreToolUse` 钩子。普通模式下，显式路径允许读取外部文件，写入按工作区检查，用户数据目录受保护。普通模式的 MCP 依据 `mcp_policies` 决定审批。Shell 在审批前检查命令参数和适用的拒绝规则。
+
+带 `arguments` 的单程序调用按实际程序、参数列表和工作目录应用 Shell 权限。`verify_project` 按配置展开到同一条执行和审批路径。`wait_background` 只读取会话已派发任务的状态。
+
+## 选择审批方式
+
+在前台交互终端输入 `/permissions` 打开数字菜单。输入编号并按 Enter 确认，空回车取消。也可直接输入 `/permissions ask`、`/permissions rules`、`/permissions no-prompt` 或 `/permissions full-access`。
+
+| 模式 | 主会话 Shell 行为 |
+| --- | --- |
+| `ask` | 默认逐条询问，输入 `y` 批准本次。 |
+| `rules` | 询问时输入 `a` 批准并记住该工作目录下的完整命令。后续在同一目录执行相同命令时自动放行。 |
+| `no-prompt` | 通过宿主检查的 Shell 调用直接前台执行或派发到后台，适用于用户轮次和同一主会话自动启动的事件轮。 |
+| `full-access` | 同一 Agent Home 下所有会话免除 Shell 和已接入 MCP 工具的 pyagent 审批，文件工具可写入当前系统账号有权限的路径。 |
+
+`full-access` 保存在 Agent Home 的 `permissions.json` 中。开启后，使用相同 Agent Home 的已打开会话在下次检查权限时应用，新建、续接和切换模型创建的会话也应用。选择其他模式会全局关闭完全访问，其他已打开会话恢复此前的普通模式。普通模式及授权规则属于当前运行会话，新会话从 `ask` 开始。
+
+完全访问沿用操作系统账户权限和外部 MCP 服务自身的鉴权。Shell 仍校验参数类型和隐藏控制字符。普通模式需要人工审批而输入通道不可用时，追踪记录 `approval_unavailable`。完全访问自动放行时，追踪标记 `full-access`。
 
 ## Python 学习点
 
@@ -22,7 +39,7 @@
 .\.venv\Scripts\python.exe -m examples.permissions
 ```
 
-[`permissions.py`](../../examples/permissions.py) 验证越界文件路径、拒绝词和固定回答 `n` 的审批。示例没有注册 Shell 工具，也不会执行任何命令。
+[`permissions.py`](../../examples/permissions.py) 在临时目录演示外部读取、普通模式拒绝外部写入、完全访问的全局切换，以及模拟 MCP 免审批。
 
 ## 边界
 

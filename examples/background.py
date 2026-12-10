@@ -2,7 +2,6 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import time
 
 from python_agent.core.models import ToolCall
 from python_agent.mechanisms.background import BackgroundManager
@@ -22,14 +21,13 @@ def main():
         manager = BackgroundManager(FakeShell(), HookRegistry(), lambda: Path(directory))
         try:
             ident = manager.start(ToolCall("demo", "bash", {"command": "SIMULATED COMMAND"}))
-            deadline = time.monotonic() + 2
-            while manager.has_running() and time.monotonic() < deadline:
-                time.sleep(0.01)
-            assert not manager.has_running(), "demo worker did not finish"
+            status = manager.wait(ident, timeout_seconds=2)
+            assert status["status"] == "completed", status
             notifications = manager.collect_results()
             assert len(notifications) == 1 and ident in notifications[0]
             print(notifications[0])
             assert not manager.has_pending()
+            assert manager.wait(ident, timeout_seconds=2)["notification"] == "delivered"
         finally:
             manager.close()
 

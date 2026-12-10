@@ -9,6 +9,7 @@ from python_agent.tools.registry import ToolRegistry
 
 def main():
     todos = TodoList()
+    assert todos.items == []
     executor = ToolExecutor(ToolRegistry(todos.tools()), HookRegistry())
     items = [{"content": "阅读工具边界", "status": "in_progress"}, {"content": "运行示例", "status": "pending"}]
     print(executor.execute(ToolCall("todo-1", "todo_write", {"todos": items})))

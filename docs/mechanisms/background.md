@@ -12,9 +12,11 @@
 
 执行器先完成 `PreToolUse` 检查 → 后台管理器固定当前 cwd（工作目录）并分配任务编号 → 工作线程调用 `shell.run_process()` → 保存退出码对应的完成状态和输出 → `collect_results()` 取出并移除完成任务 → 主循环接收 `task_notification`。完成后的 `PostToolUse` 在工作线程触发。
 
+`wait_background(task_id, timeout_seconds=30)` 由宿主等待状态变化，超时可设为 1–60 秒。等待时间到期而进程还未完成时返回 `running`。进程结束时，等待结果、任务通知和 Shell 回执共享终态。正常退出为 `completed`，非零退出为 `failed`，其余有 `start_failed`、`timeout`、`cancelled` 和执行异常 `error`。终态附实际退出码、错误类型、超时阈值或取消来源。等待结果标明通知是 `pending` 还是 `delivered`，主循环仍只投递一次完成通知。
+
 ## Python 学习点
 
-`threading.Thread` 执行并发 I/O；`Lock` 保护计数器和任务表；派发时捕获 cwd 防止后续目录切换影响任务。`finally` 确保示例调用 `close()`。
+`threading.Thread` 执行并发 I/O。`Condition` 在任务状态变化时唤醒等待者。派发时捕获 cwd，避免后续切换目录影响任务。`finally` 确保示例调用 `close()`。
 
 ## 离线示例
 

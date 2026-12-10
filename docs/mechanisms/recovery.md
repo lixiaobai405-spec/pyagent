@@ -12,9 +12,11 @@
 
 `call(operation, state)` → 用 `state.current_model` 尝试调用 → 成功则清除连续过载计数 → `classify()` 判定异常是否可重试 → 可重试时按有上限的指数退避加少量随机抖动等待后重试 → 连续两次判为过载且设置了备用模型时切换 → 耗尽尝试次数抛出 `RuntimeError`。不可重试的普通异常直接上抛。
 
-`classify()` 以异常的 `status_code` 为首要依据：429 判为限流；500/502/503/504/529 判为过载。类名和消息字符串匹配只作兜底（`ratelimit`、`429`、`overloaded`、`529` 等），并识别 `APIConnectionError`、`APITimeoutError`、`ConnectError`、`ReadTimeout` 为可重试连接错误。限流和连接错误只重试、不切换模型；只有过载才累计 `consecutive_529` 并可能降级。
+`classify()` 有明确 `status_code` 时只按该状态分类：429 判为限流；500/502/503/504/529 判为过载；其他明确状态直接上抛。无状态码时，先排除长上下文错误，再使用异常类名、明确的 HTTP/status 提示或限流/过载措辞兜底；任意 token 数字中的 429/529 子串不触发重试。连接类名包括 `APIConnectionError`、`APITimeoutError`、`ConnectError`、`ReadTimeout`。限流和连接错误只重试、不切换模型；只有过载才累计 `consecutive_529` 并可能降级。
 
-`is_prompt_too_long_error()` 识别同时含 `prompt` 与 `long` 的消息，以及 `maximum context length`、`reduce the length of the messages`、`context_length_exceeded`、`max_context_window`；主循环据此尝试一次 `reactive_compact`。
+耗尽重试仍抛出原接口的 `RuntimeError`，通过 `raise ... from last_error` 保留最后一次异常链。长上下文原异常直接传到主循环，避免被重试耗尽消息覆盖。
+
+`is_prompt_too_long_error()` 识别同时含 `prompt` 与 `long` 的消息，以及 `maximum context length`、`reduce the length of the messages`、`context_length_exceeded`、`max_context_window`；默认完整输入模式直接报告上限并结束本轮。仅显式设置上下文预算时才尝试一次 `reactive_compact`。
 
 ## Python 学习点
 

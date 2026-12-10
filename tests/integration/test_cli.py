@@ -42,6 +42,26 @@ def test_resume_without_history_has_actionable_error(tmp_path):
     assert result.returncode == 2 and "--demo" in result.stderr
 
 
+def test_offline_demo_and_resume_ignore_unavailable_agent_home(tmp_path, monkeypatch, capsys):
+    from python_agent import cli
+    from python_agent.infrastructure.agent_home import StorageError
+
+    def inaccessible(*args):
+        raise StorageError("unavailable agent home")
+
+    monkeypatch.setattr(cli, "resolve_agent_home", inaccessible)
+    base = ["--workspace", str(tmp_path)]
+    assert cli.main([*base, "--demo"]) == 0
+    assert cli.main([*base, "--resume"]) == 0
+    assert "OFFLINE DEMO" in capsys.readouterr().out
+    assert cli.main([*base, "--demo", "--trace-failed"]) == 2
+    assert "--trace-history" in capsys.readouterr().err
+    assert cli.main([*base, "--demo", "prompt"]) == 2
+    assert "prompt" in capsys.readouterr().err
+    assert cli.main([*base, "--usage", "all"]) == 2
+    assert "unavailable agent home" in capsys.readouterr().err
+
+
 def test_openai_without_reasoning_prints_notice(tmp_path, capsys):
     from python_agent.cli import warn_keep_reasoning
     from python_agent.config import Settings
@@ -49,3 +69,34 @@ def test_openai_without_reasoning_prints_notice(tmp_path, capsys):
     assert "LLM_KEEP_REASONING" in capsys.readouterr().err
     warn_keep_reasoning(Settings(workspace=tmp_path, protocol="openai", keep_reasoning=True))
     assert capsys.readouterr().err == ""
+
+
+def test_cli_displays_actionable_openai_proxy_failure(tmp_path, monkeypatch, capsys):
+    import httpx2
+    import openai
+
+    from python_agent import cli
+    from python_agent.config import Settings
+
+    def load_proxy_settings(cls, workspace, env_file):
+        return cls(workspace=workspace, protocol="openai_responses", model="test-model",
+                   api_key="synthetic-api-key", base_url="https://api.openai.com/v1",
+                   proxy_url="http://user:synthetic-proxy-password@127.0.0.1:7890")
+
+    attempts = []
+
+    def fail(request):
+        attempts.append(request.url.path)
+        raise httpx2.ProxyError("407 synthetic-proxy-password")
+
+    transport = httpx2.Client(transport=httpx2.MockTransport(fail))
+    monkeypatch.setattr(Settings, "load", classmethod(load_proxy_settings))
+    monkeypatch.setattr(openai, "DefaultHttpx2Client", lambda **kwargs: transport)
+    assert cli.main(["--workspace", str(tmp_path), "--no-memory", "--trace", "off", "hello"]) == 1
+    output = capsys.readouterr()
+    assert "OpenAI 代理" in output.out
+    assert "proxy_url" in output.out
+    assert "synthetic-proxy-password" not in output.out + output.err
+    assert "synthetic-api-key" not in output.out + output.err
+    assert attempts == ["/v1/responses"]
+    assert transport.is_closed

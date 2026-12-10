@@ -3,6 +3,7 @@
 import json
 
 from ..core.models import ModelResponse
+from .attachment_input import assert_resolved_attachments, inline_image_url
 
 TEXT = "text"
 TOOL_USE = "tool_use"
@@ -46,6 +47,7 @@ def _assistant_message(blocks, keep_reasoning):
 
 
 def to_openai_messages(messages, *, system: str = "", keep_reasoning: bool = True) -> list[dict]:
+    assert_resolved_attachments(messages)
     result = [{"role": "system", "content": system}] if system else []
     for message in messages:
         role, content = message.get("role"), message.get("content")
@@ -62,6 +64,12 @@ def to_openai_messages(messages, *, system: str = "", keep_reasoning: bool = Tru
         result.extend({"role": "tool", "tool_call_id": block.get("tool_use_id"),
                        "content": _tool_output(block.get("content"))}
                       for block in blocks if block.get("type") == TOOL_RESULT)
+        if role == "user" and any(block.get("type") == "image" for block in blocks):
+            parts = [{"type": "text", "text": block.get("text", "")} if block["type"] == TEXT
+                     else {"type": "image_url", "image_url": {"url": inline_image_url(block)}}
+                     for block in blocks if block.get("type") in {TEXT, "image"}]
+            result.append({"role": "user", "content": parts})
+            continue
         text = _text_of(blocks)
         if text:
             result.append({"role": "user", "content": text})
@@ -100,6 +108,11 @@ def from_openai_response(response, *, keep_reasoning: bool = True) -> ModelRespo
     text = getattr(message, "content", None)
     if text:
         blocks.append({"type": TEXT, "text": text})
+    refusal = getattr(message, "refusal", None)
+    if refusal and refusal.strip():
+        blocks.append({"type": TEXT, "text": refusal})
+    if finish == "content_filter" and not any(block["type"] == TEXT for block in blocks):
+        blocks.append({"type": TEXT, "text": "模型响应被内容过滤，未返回可显示内容。"})
     if finish != "length":  # 截断的 arguments 不是合法 JSON，交给 max_tokens 升级逻辑重来
         blocks.extend({"type": TOOL_USE, "id": getattr(call, "id", None),
                        "name": getattr(getattr(call, "function", None), "name", None),
@@ -108,4 +121,5 @@ def from_openai_response(response, *, keep_reasoning: bool = True) -> ModelRespo
     usage = getattr(response, "usage", None)
     return ModelResponse(blocks, STOP_REASONS.get(finish, "end_turn"),
                          getattr(usage, "prompt_tokens", 0) or 0,
-                         getattr(usage, "completion_tokens", 0) or 0)
+                         getattr(usage, "completion_tokens", 0) or 0,
+                         is_complete=finish not in {"content_filter", "length"})

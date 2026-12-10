@@ -2,6 +2,7 @@
 import subprocess
 
 import pytest
+from python_agent.infrastructure.agent_home import AgentHome, WorkspaceStorage
 from python_agent.mechanisms.tasks import TaskService, TaskStore
 from python_agent.mechanisms.worktrees import WorktreeService, validate_worktree_name
 
@@ -12,14 +13,17 @@ def git(root, *args):
     return result.stdout.strip()
 
 
-@pytest.fixture
-def repository(tmp_path):
-    git(tmp_path, "init")
-    (tmp_path / "file.txt").write_text("baseline", encoding="utf-8")
-    git(tmp_path, "add", "file.txt")
-    git(tmp_path, "-c", "user.name=Offline Test", "-c", "user.email=offline@example.invalid", "commit", "-m", "baseline")
-    tasks = TaskService(TaskStore(tmp_path))
-    return tmp_path, tasks, WorktreeService(tmp_path, tasks)
+@pytest.fixture(params=[False, True], ids=["direct", "centralized"])
+def repository(tmp_path, request):
+    workspace = tmp_path / "project"
+    workspace.mkdir()
+    git(workspace, "init")
+    (workspace / "file.txt").write_text("baseline", encoding="utf-8")
+    git(workspace, "add", "file.txt")
+    git(workspace, "-c", "user.name=Offline Test", "-c", "user.email=offline@example.invalid", "commit", "-m", "baseline")
+    storage = WorkspaceStorage(AgentHome(tmp_path / "central"), workspace) if request.param else None
+    tasks = TaskService(TaskStore(workspace, storage=storage))
+    return workspace, tasks, WorktreeService(workspace, tasks)
 
 
 def test_registered_binding_lease_and_branch_retention(repository):

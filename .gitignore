@@ -15,5 +15,10 @@ dist/
 .transcripts/
 .task_outputs/
 .runtime/
+.usage/
+.traces/
 .scheduled_tasks.json
 
+/.pyagent-path
+/.pyagent/
+/keys.log

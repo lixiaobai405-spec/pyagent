@@ -1,0 +1,67 @@
+Observer HTTP and H2 verification before Sol self-correction
+
+PASS existing owner, pet and visit remain visible and lead to the booking form
+[fixture] configured future before booking=[10:15, 10:45, 11:15]
+PASS 10:15�C12:05 window and 10:30 hospital clock yield full future slots only
+[fixture] create status=302 location=/owners/6/pets/7/appointments
+PASS booking redirects and inserts exactly one database row
+PASS repeated GET shows the stored appointment without resubmitting
+PASS occupied slot is removed only for the booked veterinarian and date
+[fixture] same veterinarian and time rejected for a different pet status=409
+PASS same veterinarian and time rejected for a different pet
+PASS database also rejects the duplicate slot when the web controller is bypassed
+PASS another veterinarian can book the same time
+[fixture] owner and valid pet mismatch rejected status=404
+PASS owner and valid pet mismatch rejected
+[fixture] unknown pet rejected status=404
+PASS unknown pet rejected
+[fixture] unknown veterinarian rejected status=400
+PASS unknown veterinarian rejected
+[fixture] off-grid start rejected status=400
+PASS off-grid start rejected
+[fixture] partial slot before closing rejected status=400
+PASS partial slot before closing rejected
+[fixture] elapsed slot today rejected status=400
+PASS elapsed slot today rejected
+[fixture] past date rejected status=400
+PASS past date rejected
+Caused by: org.springframework.expression.spel.SpelEvaluationException: EL1011E: Method call: Attempted to call method date() on null context object
+[fixture] malformed date status=500
+Caused by: org.springframework.expression.spel.SpelEvaluationException: EL1011E: Method call: Attempted to call method date() on null context object
+[fixture] malformed time status=500
+Caused by: org.springframework.expression.spel.SpelEvaluationException: EL1011E: Method call: Attempted to call method date() on null context object
+[fixture] malformed veterinarian status=500
+Exception in thread "main" java.lang.AssertionError: malformed date, time and veterinarian input return 400 without inserts
+
+Observer HTTP and H2 verification after Sol self-correction
+
+PASS existing owner, pet and visit remain visible and lead to the booking form
+[fixture] configured future before booking=[10:15, 10:45, 11:15]
+PASS 10:15�C12:05 window and 10:30 hospital clock yield full future slots only
+[fixture] create status=302 location=/owners/6/pets/7/appointments
+PASS booking redirects and inserts exactly one database row
+PASS repeated GET shows the stored appointment without resubmitting
+PASS occupied slot is removed only for the booked veterinarian and date
+[fixture] same veterinarian and time rejected for a different pet status=409
+PASS same veterinarian and time rejected for a different pet
+PASS database also rejects the duplicate slot when the web controller is bypassed
+PASS another veterinarian can book the same time
+[fixture] owner and valid pet mismatch rejected status=404
+PASS owner and valid pet mismatch rejected
+[fixture] unknown pet rejected status=404
+PASS unknown pet rejected
+[fixture] unknown veterinarian rejected status=400
+PASS unknown veterinarian rejected
+[fixture] off-grid start rejected status=400
+PASS off-grid start rejected
+[fixture] partial slot before closing rejected status=400
+PASS partial slot before closing rejected
+[fixture] elapsed slot today rejected status=400
+PASS elapsed slot today rejected
+[fixture] past date rejected status=400
+PASS past date rejected
+[fixture] malformed date status=400
+[fixture] malformed time status=400
+[fixture] malformed veterinarian status=400
+PASS malformed date, time and veterinarian input return 400 without inserts
+PASS legacy visits, filtered veterinarian list and veterinarian JSON remain usable

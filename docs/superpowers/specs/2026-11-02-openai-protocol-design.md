@@ -109,12 +109,15 @@ class Settings:
 | OpenAI | 内部 |
 | --- | --- |
 | `choices[0].message.content` | `{"type":"text","text":...}`（空串不产出） |
+| `choices[0].message.refusal` | 非空拒绝说明保留为内部 text，与普通正文共存 |
 | `choices[0].message.tool_calls[i]` | `{"type":"tool_use","id","name","input":json.loads(arguments)}` |
 | `choices[0].message.reasoning_content` | `{"type":"thinking","thinking":...}`（仅 `keep_reasoning`） |
 | `finish_reason` | `stop → end_turn`、`tool_calls → tool_use`、`length → max_tokens`、`content_filter → end_turn` |
 | `usage.prompt_tokens` / `completion_tokens` | `input_tokens` / `output_tokens` |
 
 **两个刻意处理的边界**
+
+补充：`content_filter` 没有可展示正文和拒绝说明时，生成明确过滤提示。仍使用 end_turn；allow 仅表示本轮结束，目标完成仍由 Goal 判断。
 
 1. `finish_reason == "length"` 时丢弃 `tool_calls`：被截断的 `arguments` 是半个 JSON，解析必然失败；丢弃后 `core/loop.py:78-80` 的 8000 → 16000 升级逻辑可以正常接管。
 2. `arguments` 解析失败（非截断场景）→ 抛 `ValueError`，由 `core/loop.py:64-72` 转为 `[Error]` 并保留会话，不做静默降级为 `{}`（避免工具拿错参数执行）。

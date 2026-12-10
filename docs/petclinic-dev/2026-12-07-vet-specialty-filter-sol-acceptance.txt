@@ -1,0 +1,23 @@
+PASS unfiltered HTML endpoint
+PASS filtered HTML endpoint
+[fixture] selected=4 empty=5 href=/vets.html?specialtyId=4
+[fixture] <option value="4" selected="selected">Review Selected</option>
+[fixture] <td>Review Filter1</td>
+[fixture] <td>Review Filter2</td>
+[fixture] <td>Review Filter3</td>
+[fixture] <td>Review Filter4</td>
+[fixture] <td>Review Filter5</td>
+[fixture] <a href="/vets.html?specialtyId=4&page=2">2</a>
+[fixture] <a href="/vets.html?specialtyId=4&page=2" title="Next"
+[fixture] <a href="/vets.html?specialtyId=4&page=2" title="Last"
+PASS filtered page one sorted unique Review Filter1
+PASS filtered page one sorted unique Review Filter2
+PASS filtered page one sorted unique Review Filter3
+PASS filtered page one sorted unique Review Filter4
+PASS filtered page one sorted unique Review Filter5
+PASS filter applied before pagination
+PASS filtered pagination has no page 3
+PASS rendered page two link returns remaining two
+PASS out of bounds redirect preserves selected specialty
+PASS empty match renders an empty list
+PASS original JSON endpoint still returns full list

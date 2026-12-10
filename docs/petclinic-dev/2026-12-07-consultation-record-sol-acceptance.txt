@@ -1,0 +1,21 @@
+[fixture] start for appointment without check-in status=409
+PASS starting without a check-in cannot create a visit
+PASS check-in establishes one visit to use for the whole consultation
+PASS checked-in pet is in the waiting list
+[fixture] complete before starting status=409
+[fixture] wrong veterinarian starts status=403
+PASS direct completion and starting as a different veterinarian leave the visit unchanged
+[fixture] appointed veterinarian starts status=302
+PASS start records the assigned veterinarian and hospital-local time on the same visit
+PASS starting moves the pet from the waiting table to the in-progress section
+PASS active consultation can be reopened with the three medical-record fields
+PASS repeated start keeps exactly the original visit and time
+[fixture] wrong veterinarian tries to complete status=403
+[fixture] blank chief complaint status=400
+PASS wrong veterinarian and invalid content cannot complete the visit
+[fixture] authorized completion status=302
+PASS completion persists precisely one record, unchanged visit ID, all three texts and hospital completion time
+PASS completed record can be read on the real rendered page
+[fixture] try to overwrite the completed record status=409
+PASS repeat completion and modified payload cannot replace finalized content or add a visit
+PASS old manual visit history remains readable

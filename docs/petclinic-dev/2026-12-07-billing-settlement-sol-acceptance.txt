@@ -1,0 +1,19 @@
+PASS billing fixture checked in using the original workflow
+[fixture] attempt bill before consultation completes status=409
+PASS an unfinished consultation cannot receive a bill
+PASS the real consultation endpoints complete the fixture
+[fixture] attempt zero quantity status=400
+PASS zero quantity is rejected without a bill
+[fixture] attempt unknown catalog item status=400
+PASS unknown catalog item is rejected without partial rows
+PASS preview displays the server-calculated amount without issuing a bill
+[fixture] create bill status=302
+[fixture] bill id=5 total=45057, lines=[{item_code=EXAM, item_name=Clinical examination, unit_fen=12345, qty=2, subtotal=24690}, {item_code=LAB, item_name=Laboratory test, unit_fen=6789, qty=3, subtotal=20367}]
+PASS two stored bill lines match server-side unit prices, quantities, subtotals and exact total
+PASS bill detail renders total and both subtotals precisely to cents
+PASS repeat create keeps one bill ID and its original line snapshots
+[fixture] settle status=302
+PASS simulation settles the same stored bill and amount
+PASS repeat settlement does not change amounts, lines or settlement timestamp
+PASS catalog price adjustment cannot rewrite the settled bill snapshot
+PASS older visit history is still visible

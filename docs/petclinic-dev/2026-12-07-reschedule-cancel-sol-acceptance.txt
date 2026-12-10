@@ -1,0 +1,40 @@
+Observer HTTP, H2 and H2 upgrade verification
+
+[fixture] create source status=302
+[fixture] create blocker status=302
+PASS two active bookings are persisted for different pets
+[fixture] source id=1, blocker id=2
+PASS appointment list exposes both controls and the reschedule form opens
+PASS selecting the new date in the form shows free starts and excludes the occupied start
+PASS availability distinguishes source, free target, occupied target and another veterinarian
+[fixture] reschedule to free target status=302
+PASS cross-date reschedule updates the same appointment ID, veterinarian and pet
+PASS reschedule releases the old slot and reserves only the new one
+PASS submitting the same slot leaves exactly the same persisted appointment
+[fixture] reschedule to another pet's occupied target status=409
+PASS conflicting reschedule preserves both database rows and the original appointment ID
+PASS both original reservations still occupy their slots after the conflict
+[fixture] reschedule with a partial closing slot status=400
+PASS partial closing slot is rejected without changing the active booking
+[fixture] malformed date in reschedule form status=200
+[fixture] malformed time submitted for reschedule status=400
+PASS malformed form input receives feedback and leaves the stored booking unchanged
+[fixture] valid different pet tries to read appointment status=404
+[fixture] valid different pet tries to move appointment status=404
+[fixture] valid different pet tries to cancel appointment status=404
+PASS a different valid pet cannot view, reschedule or cancel this appointment
+[fixture] cancel existing booking status=302
+PASS cancellation retains the original row, number, clinic date and time but changes its state
+PASS the cancelled booking is present in the refreshed history
+PASS cancellation releases only that booking's slot
+[fixture] book the released slot from another pet status=302
+PASS a different pet can book the released time as a new appointment
+PASS database still rejects duplicate active bookings after reusing a cancelled slot
+[fixture] repeat cancellation status=302
+PASS repeated cancellation cannot release or modify the replacement appointment
+[fixture] attempt to reschedule cancelled appointment status=409
+PASS cancelled appointment cannot be revived by rescheduling
+PASS two cancelled histories can share the same slot and it is available again
+PASS owner history, specialty filtering and veterinarian JSON remain usable
+PASS H2 upgrade retains the old appointment ID and generates the existing active reservation
+PASS upgraded H2 schema permits rebooking while retaining the stage-3 history

@@ -1,0 +1,66 @@
+Observer HTTP and H2 verification
+
+[fixture] 2032-06-01T16:30Z equals 2032-06-02 00:30 in Asia/Shanghai
+[fixture] active same-day appointment=3, competing check-in appointment=4
+PASS legacy visits are visible before check-in
+PASS owner appointment and front-desk waiting queue have discoverable entries
+PASS future, unarrived and cancelled appointments and legacy visits are excluded before check-in
+[fixture] appointment dated today in UTC but yesterday in the clinic status=409
+[fixture] appointment scheduled for tomorrow in the clinic status=409
+PASS only the Shanghai calendar date is eligible and both other dates leave visits unchanged
+[fixture] cancelled appointment status=409
+[fixture] valid different pet supplies the current appointment ID status=404
+PASS cancelled appointments and appointment IDs belonging to another pet cannot check in
+[fixture] same-day arrival 30 minutes after the original start status=302
+PASS same-day check-in after the booked time creates one linked visit on the hospital date
+[fixture] linked visit ID=5
+PASS waiting queue shows exactly one row for the checked-in pet with its owner and veterinarian
+PASS database independently rejects a duplicate visit linked to the same appointment
+PASS appointment list displays the checked-in state
+[fixture] repeat check-in for the same appointment status=302
+PASS repeat submission and refresh retain exactly the same visit ID and queue item
+[fixture] overlapping first submission A status=302
+[fixture] overlapping first submission B status=302
+PASS two overlapping check-in requests produce one more visit and one more queue row
+PASS a checked-in appointment still occupies its original slot
+[fixture] reschedule after check-in status=409
+[fixture] cancel after check-in status=409
+PASS a checked-in appointment cannot be rescheduled or cancelled and its queue item stays put
+[fixture] forced real H2 write rejection status=503
+PASS failed database write creates neither a visit nor a waiting queue item
+PASS legacy visits stay readable and retain their original data after arrivals
+[fixture] legacy add-visit form submit status=302
+PASS legacy manual visit creation still works without adding a waiting item or altering the linked visit
+PASS H2 upgrade preserves both existing visit IDs, descriptions and absence of an appointment link
+PASS upgraded database can link one new visit without duplicating old history or the linked visit
+
+Original statement against the five-column table (H2 in MySQL compatibility mode)
+(Update count: 0, 36 ms)
+Error: org.h2.jdbc.JdbcSQLSyntaxErrorException: Column count does not match; SQL statement:
+INSERT IGNORE INTO visits VALUES (1, 7, '2010-03-04', 'rabies shot') [21002-252]
+TOTAL
+0
+(1 row, 9 ms)
+
+Control statement with explicit four columns
+(Update count: 0, 28 ms)
+(Update count: 1, 1 ms)
+TOTAL
+1
+(1 row, 8 ms)
+
+Fixed original four MySQL seed statements in H2 MySQL compatibility mode
+(Update count: 0, 38 ms)
+(Update count: 1, 1 ms)
+(Update count: 1, 0 ms)
+(Update count: 1, 0 ms)
+(Update count: 1, 0 ms)
+SEED_ROWS | LINKED_ROWS
+4         | 0
+(1 row, 11 ms)
+ID | PET_ID | VISIT_DATE | DESCRIPTION | APPOINTMENT_ID
+1  | 7      | 2010-03-04 | rabies shot | null
+2  | 8      | 2011-03-04 | rabies shot | null
+3  | 8      | 2009-06-04 | neutered    | null
+4  | 7      | 2008-09-04 | spayed      | null
+(4 rows, 1 ms)

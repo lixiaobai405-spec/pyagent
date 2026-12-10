@@ -1,0 +1,36 @@
+PASS public legacy owner and specialty-directory pages still render
+[fixture] anonymous appointment form status=302
+[fixture] authenticated booking POST without CSRF status=403
+PASS authenticated write without CSRF cannot insert an appointment
+[fixture] front desk books an existing pet status=302
+PASS real front-desk session creates one booking through the ordinary form
+[fixture] anonymous consultation view status=302
+[fixture] cashier tries to check in via the backend status=403
+PASS denied write leaves the appointment without a visit
+PASS front desk first and repeated check-in yield one visit and one waiting row
+[fixture] unassigned veterinarian reads record status=403
+[fixture] unassigned veterinarian substitutes the assigned clinic ID in a POST status=403
+[fixture] front desk tries to start consultation status=403
+PASS all forbidden start requests leave the record waiting
+[fixture] assigned veterinarian starts using session identity status=302
+PASS the authenticated assigned veterinarian remains the recorded clinician despite another submitted ID
+PASS assigned veterinarian can finish the existing visit and read its finished medical record
+PASS public owner view does not expose the new completed medical record
+[fixture] veterinarian tries to create a bill status=403
+[fixture] front desk tries to read a restricted bill status=403
+PASS denied billing leaves no invoice
+[fixture] cashier issues bill status=302
+PASS cashier sees both stored subtotals and precise rendered total
+PASS real cashier session settles once and replay keeps original amount, rows, and timestamp
+PASS price change after settlement leaves the full workflow bill amount and line snapshots unchanged
+[fixture] legacy public visit form status=302
+PASS public legacy form still saves an independent visit with the ordinary CSRF field
+[fixture] appointment=1, visit=5, authenticated vet=2, item subtotals=17817/5028, total fen=22845
+
+Maven original environment
+PostgreSQL Docker discovery raised InvalidPathException while parsing the Windows process PATH.
+
+Maven process-only PATH cleanup and full retry
+[INFO] Tests run: 172, Failures: 0, Errors: 0, Skipped: 4
+168 passed, 4 container tests skipped, exit 0.
+MySQL and PostgreSQL skipped two cases each because the Docker engine was unavailable.

@@ -1,0 +1,12 @@
+[fixture] default future starts=[09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, 12:30, 13:00, 13:30, 14:00, 14:30, 15:00, 15:30, 16:00, 16:30]
+PASS default day shows 16 full slots from 09:00 to 16:30
+PASS selected existing vet is retained
+[fixture] today 10:30 local starts=[11:00, 11:30, 12:00, 12:30, 13:00, 13:30, 14:00, 14:30, 15:00, 15:30, 16:00, 16:30]
+PASS today omits elapsed and exact-current-time slots
+PASS past date shows an empty-state page
+PASS unknown vet does not display slots
+PASS filtered vet directory retains a discoverable route
+PASS existing vet JSON endpoint remains usable
+[fixture] configured future starts=[10:15, 10:45]
+PASS configured 10:15-11:35 window excludes partial slot
+PASS configured window also filters elapsed slots today
